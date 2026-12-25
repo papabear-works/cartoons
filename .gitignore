@@ -1,0 +1,10 @@
+# Generated builds, stills, QA sheets, videos, and TTS line caches
+**/out/
+*.exe
+*.o
+*.obj
+*.mp4
+*.mov
+*.tmp
+.DS_Store
+Thumbs.db

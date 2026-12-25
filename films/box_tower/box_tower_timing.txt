@@ -1,0 +1,13 @@
+# box_tower.cpp — 36.0 s fast-paced YouTube Short (hook, curiosity loop, science payoff, seamless loop).
+# name      seconds  speed
+hook        2.8      1
+base        3.0      1
+stack       3.2      1
+ivy_doubt   2.6      1
+lean        3.4      1
+shim        3.2      1
+mug         3.4      1
+creak       3.0      1
+topple      3.4      1
+aftermath   3.8      1
+loop        4.2      1

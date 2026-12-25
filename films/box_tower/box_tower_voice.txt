@@ -1,0 +1,13 @@
+# box_tower — deterministic Chatterbox TTS script (fixed seed per line)
+# Format: shot | emotion | options | text
+hook | excited | at=0.2 seed=101 | This tower breaks physics!
+base | calm | at=0.2 seed=102 | Step one: a solid base.
+stack | happy | at=0.2 seed=103 | Step two: stack it fast!
+ivy_doubt | calm | at=0.2 exag=0.45 cfg=0.4 seed=104 | Your center of mass is screaming.
+lean | happy | at=0.2 seed=105 | Relax! Friction handles everything.
+shim | calm | at=0.2 seed=106 | One tiny science wedge.
+mug | excited | at=0.2 seed=107 | And now, the ultimate test.
+creak | scared | at=0.25 seed=108 | Wait... why is it leaning?
+topple | shout | at=0.2 seed=109 | No, no, no!
+aftermath | sad | at=0.25 seed=110 | Gravity wins. Every single time.
+loop | excited | at=0.2 seed=111 | Forget that. Watch this!
