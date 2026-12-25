@@ -1,4 +1,4 @@
-// Ep 2: The Torn Lunchbox — Series: "Maple Ridge"
+// Ep 2: The Torn Lunchbox — Series: "PapaBear's Town"
 // Life Lesson: Before judging someone's tired hands, look at what they quietly gave up for you.
 #include "../../environments/town_env.h"
 #include "../../rigs/series_cast.h"

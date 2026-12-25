@@ -70,7 +70,7 @@ N shrubCluster(vec3 at, double s = 1.0, double seed = 1.0, bool flowers = true);
 /** Detailed 3D suburban/town house prefab sitting at ground y=0, front facing +z. */
 N housePrefab(vec3 at, double turn = 0.0, const HouseOpt& o = {});
 
-/** Full mountain-valley suburban town: road, sidewalks, fences, 10 varied houses, lawns, trees & mountain scenery. */
+/** PapaBear's Town mountain-valley suburban set: road, sidewalks, fences, 10 varied houses, lawns, trees & mountain scenery. */
 N subdivision(const SubdivisionOpt& o = {});
 
 /** Cozy furnished indoor room prefab centered at x=0, floor top at y=0, open toward +z camera side.

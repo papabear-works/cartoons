@@ -120,7 +120,7 @@ RK_SCENE(town_tour) {
       {"kids_nursery", 3.5, kidsNurseryShot},
   });
   f.captions = {
-      {"Scenic valley", 0.20, 1.65}, {"& mountain town", 1.65, 3.20},
+      {"Scenic valley", 0.20, 1.65}, {"PapaBear's Town", 1.65, 3.20},
       {"6 house styles", 3.70, 5.20}, {"& lush greenery", 5.20, 6.75},
       {"Cozy indoor", 7.20, 8.70}, {"living rooms", 8.70, 10.25},
       {"& kids bedrooms", 10.70, 12.20}, {"ready to film!", 12.20, 13.70},

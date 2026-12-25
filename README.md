@@ -22,11 +22,11 @@ X:\CartoonsStudio\
   films\
     box_tower\                 36 s YouTube Short testing skit (hook, loop, physics payoff)
     rig_showcase\              12 s visual showcase of all 5 modular rig presets
-    ep01_two_cups\             Maple Ridge Ep 1 (18 s drama + Chatterbox TTS)
-    ep02_unopened_lunch\       Maple Ridge Ep 2 (18 s drama + Chatterbox TTS)
-    ep03_wooden_sparrow\       Maple Ridge Ep 3 (18 s drama + Chatterbox TTS)
-    ep04_last_bus\             Maple Ridge Ep 4 (18 s drama + Chatterbox TTS)
-    ep05_bench_blooms\         Maple Ridge Ep 5 finale (18 s drama + Chatterbox TTS)
+    ep01_two_cups\             PapaBear's Town Ep 1 (18 s drama + Chatterbox TTS)
+    ep02_unopened_lunch\       PapaBear's Town Ep 2 (18 s drama + Chatterbox TTS)
+    ep03_wooden_sparrow\       PapaBear's Town Ep 3 (18 s drama + Chatterbox TTS)
+    ep04_last_bus\             PapaBear's Town Ep 4 (18 s drama + Chatterbox TTS)
+    ep05_bench_blooms\         PapaBear's Town Ep 5 finale (18 s drama + Chatterbox TTS)
     <name>\                    one folder per film:
       <name>.cpp                 the scene
       <name>_rigs.cpp            optional: 1-line `#include "../../rigs/custom_rig.cpp"`
@@ -43,7 +43,7 @@ X:\CartoonsStudio\
 |---|---|---|---|
 | `films/box_tower/` | 36.0 s | Preview ready (`out/box_tower/box_tower_preview.mp4`) | 11 shots, hook → curiosity loop → `-4.9 t²` gravity payoff → seamless outro loop; fixed-seed `box_tower_voice.txt` ready for `--voice auto` |
 | `films/rig_showcase/` | 12.0 s | QA passed (`out/rig_showcase/qa/qa_sheet.jpg`) | 4 shots showcasing all 5 modular 2.5D rig presets, hand poses, lower body styles, shoes, and walk cycle |
-| `films/ep01_two_cups/` – `ep05_bench_blooms/` | 5 × 18.0 s | Full HD + Voice rendered | **"Maple Ridge — The Empty Bench"** 5-episode English tear-jerker drama series with life lessons, recurring cast (`series_cast.h`), indoor/outdoor town environments, and Chatterbox TTS dialogue |
+| `films/ep01_two_cups/` – `ep05_bench_blooms/` | 5 × 18.0 s | Full HD + Voice rendered | **"PapaBear's Town — The Empty Bench"** 5-episode English tear-jerker drama series with life lessons, recurring cast (`series_cast.h`), indoor/outdoor town environments, and Chatterbox TTS dialogue |
 
 ## CI/CD Branching & Merging Workflow
 

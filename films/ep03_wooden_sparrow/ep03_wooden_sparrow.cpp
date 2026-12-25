@@ -1,4 +1,4 @@
-// Ep 3: The Wooden Sparrow — Series: "Maple Ridge"
+// Ep 3: The Wooden Sparrow — Series: "PapaBear's Town"
 // Life Lesson: True strength isn't hiding your cracks — it's letting loved ones help carry the weight.
 #include "../../environments/town_env.h"
 #include "../../rigs/series_cast.h"

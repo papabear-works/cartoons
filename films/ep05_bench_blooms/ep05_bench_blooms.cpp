@@ -1,4 +1,4 @@
-// Ep 5: The Bench in Spring (Series Finale) — Series: "Maple Ridge"
+// Ep 5: The Bench in Spring (Series Finale) — Series: "PapaBear's Town"
 // Life Lesson: Home isn't built of bricks — it's every small moment we choose to show up.
 #include "../../environments/town_env.h"
 #include "../../rigs/series_cast.h"
