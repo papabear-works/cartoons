@@ -1,0 +1,54 @@
+# Modular 2.5D Character Rigs (`studio::rig`)
+
+Reusable cut-out character rigs built outside `engine/` using `rk::Canvas`, `Blend::Card`, camera-facing billboards, and analytical 2-bone IK. Matches the exact 2.5D inked cut-out animation feel of `kit::Actor`.
+
+## Quick start
+
+1. Create `films/<name>/<name>_rigs.cpp`:
+   ```cpp
+   #include "../../rigs/custom_rig.cpp"
+   ```
+2. In `films/<name>/<name>.cpp`:
+   ```cpp
+   #include "../../rigs/custom_rig.h"
+   using namespace studio::rig;
+
+   auto spec = presetBuilderRig();
+   spec.shoes = ShoeStyle::Sneakers;
+   spec.shoeCol = "#2e6fd6";
+
+   auto actor = w->keep(std::make_shared<ModularActor>(spec, RigOpt{.at = {0, WALK_Y, -6.8}, .base = PI}));
+   w->add(actor->node);
+   actor->key({.t = 0, .dur = 0, .face = "grin", .handPoseR = HandPose::ThumbsUp, .handR = vec2{120, 40}}).live(*w);
+   ```
+
+## Customization options (`RigSpec`)
+
+| Category | Enum / Field | Values |
+|---|---|---|
+| Proportions | `scale`, `torsoH`, `shoulderW`, `waistW`, `hipW`, `legLen`, `armLen` | figure units (`1 unit = 0.0028 m`) |
+| Head shape | `HeadShape` | `Round`, `Oval`, `Square`, `Pear` |
+| Hair | `HairStyle` | `Quiff`, `Bob`, `Curls`, `Ponytail`, `Spiky`, `Buzz`, `Bald` |
+| Eyewear | `Eyewear` | `None`, `RoundGlasses`, `SquareGlasses`, `Shades` |
+| Facial hair | `FacialHair` | `None`, `Moustache`, `Stubble`, `Beard` |
+| Upper body | `UpperStyle` | `Jacket`, `Hoodie`, `Tee`, `Polo`, `Coat`, `Cardigan`, `Striped` |
+| Shoulders | `ShoulderStyle` | `Rounded`, `Square`, `Sloped`, `Padded` |
+| Sleeves | `SleeveStyle` | `Long`, `Rolled`, `Short`, `Sleeveless` |
+| Hand style | `HandStyle` | `Cartoon4`, `Cartoon5`, `Mitten`, `InkBall` |
+| Hand pose | `HandPose` | `Relaxed`, `Open`, `Point`, `Fist`, `Grip`, `Peace`, `ThumbsUp`, `Wave` |
+| Lower body | `LowerStyle` | `Pants`, `Shorts`, `Cargo`, `Joggers`, `Skirt` |
+| Feet / shoes | `ShoeStyle` | `Sneakers`, `Boots`, `Loafers`, `Sandals`, `Barefoot` |
+
+## Built-in presets
+
+- `presetMaxRig()` — Round head, quiff, round glasses, teal jacket, rounded shoulders, long sleeves, `Cartoon4` hands, straight pants, red sneakers
+- `presetIvyRig()` — Bob hair, coral coat, sloped shoulders, rolled sleeves, `Cartoon5` hands, pleated skirt, brown boots
+- `presetGusRig()` — Pear head, buzz cut + moustache, mustard cardigan, padded shoulders, rolled sleeves, `Mitten` hands, cargo pants, loafers
+- `presetLeoRig()` — Curls, striped shirt, square shoulders, short sleeves, `Cartoon4` hands, shorts, sandals
+- `presetBuilderRig()` — Square head, spiky hair, shades, orange hoodie, square shoulders, sleeveless, `Cartoon5` hands, joggers, yellow lugged boots
+
+## Animation keys (`RigKey`)
+
+Supports `face` (`content`, `grin`, `smug`, `shock`, `nervous`, `angry`, `sad`, `suspicious`, `wink`, `happy`, `spot`, `wince`), `gaze`, `browL`/`browR`, `talk`, `blink`, `yaw`, `lean`, `tilt`, `pop`, `squat`, `handPoseL`/`handPoseR`, `handL`/`handR`, `gripL`/`gripR`, `at` + `walk` + `stride`, and `sweat`.
+
+Visual test scene: [../films/rig_showcase/rig_showcase.cpp](../films/rig_showcase/rig_showcase.cpp).
