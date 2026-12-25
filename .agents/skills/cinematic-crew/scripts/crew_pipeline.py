@@ -101,9 +101,10 @@ COMPLIANCE_SCHEMA = {
 
 QA_SCHEMA = {
     "type": "object",
-    "required": ["passed", "gates", "fixes"],
+    "required": ["passed", "g14_passed", "gates", "fixes"],
     "properties": {
         "passed": {"type": "boolean"},
+        "g14_passed": {"type": "boolean"},
         "gates": {"type": "object"},
         "fixes": {"type": "array", "items": {"type": "string"}},
     },
@@ -139,13 +140,14 @@ async def run():
         comp_ref = (SKILL_DIR / "08_platform_compliance.md").read_text(encoding="utf-8")
         vir_ref = (SKILL_DIR / "09_growth_virality.md").read_text(encoding="utf-8")
 
+        g14_ref = (SKILL_DIR / "10_story_literal_g14.md").read_text(encoding="utf-8")
         qa_sheet = f"{ROOT_DIR.as_posix()}/films/{film}/out/{film}/qa/qa_sheet.jpg"
         audit_items = [
             ("DP & Lighting Audit", STR_SCHEMA, f"{dp_ref}\n\nAudit camera, lighting ratios, Kelvin contrast, 180/30 rules, and 810x940 safe zones for '{SCENE_CPP}' and '{qa_sheet}'. Brief: {brief}"),
             ("Set & Prop Audit", STR_SCHEMA, f"{set_ref}\n\nAudit FG/MG/BG depth, value hierarchy, tangents, and prop contact heights for '{SCENE_CPP}' and '{qa_sheet}'. Brief: {brief}"),
             ("2.5D Animator Audit", STR_SCHEMA, f"{anim_ref}\n\nAudit walk phases, near/far arm/leg order, elbows, shoulders, silhouettes, and lipsync for '{SCENE_CPP}' and '{qa_sheet}'. Brief: {brief}"),
             ("Voice & Sound Audit", STR_SCHEMA, f"{voice_ref}\n\nAudit '{film}_voice.txt' parameters, LUFS/dBTP targets, phrasing, and overrun risks in '{ROOT_DIR.as_posix()}/films/{film}/'. Brief: {brief}"),
-            ("QA Critic Audit", QA_SCHEMA, f"{qa_ref}\n\nInspect '{qa_sheet}' via read_file across all 5 dailies passes and 6 engine QA gates. Brief: {brief}"),
+            ("QA Critic & G14 Audit", QA_SCHEMA, f"{qa_ref}\n\n{g14_ref}\n\nInspect '{qa_sheet}' (plus cue stills if available) via read_file across all 6 engine QA gates AND Gate G14 story-literal staging. Brief: {brief}"),
             ("Platform Compliance Audit", COMPLIANCE_SCHEMA, f"{comp_ref}\n\nAudit '{SCENE_CPP}', '{film}_timing.txt', '{film}_voice.txt', and '{qa_sheet}' against YouTube YPP/Shorts & Meta Content Monetization. Brief: {brief}"),
             ("Virality & Algorithm Audit", VIRALITY_SCHEMA, f"{vir_ref}\n\nScore '{SCENE_CPP}', '{film}_timing.txt', '{film}_voice.txt', and '{qa_sheet}' on the 100-pt rubric. Brief: {brief}"),
         ]
@@ -202,50 +204,53 @@ async def run():
     dp_spec, set_spec, anim_spec, voice_spec = dept_specs
     log("Pre-pro specs received from all 4 departments.")
 
-    phase("3. Author Scene, Timing & Voice Files")
+    phase("3. Author Scene, Timing, Voice & Gate G14 Story Cues")
+    g14_ref = (SKILL_DIR / "10_story_literal_g14.md").read_text(encoding="utf-8")
     build_summary = await agent(
         role="Lead Scene Assembler",
         model="inherit",
         schema=STR_SCHEMA,
         prompt=(
-            f"Write or update '{SCENE_CPP}', '{film}_timing.txt', and '{film}_voice.txt' "
+            f"Write or update '{SCENE_CPP}', '{film}_timing.txt', '{film}_voice.txt', and '{film}_story_cues.md' "
             f"(plus companion _rigs/_env/_cast wrappers if needed) cleanly synthesizing:\n"
             f"- Story: {story_plan}\n"
             f"- DP/Light: {dp_spec}\n"
             f"- Set/Props: {set_spec}\n"
             f"- Animation: {anim_spec}\n"
-            f"- Voice: {voice_spec}\n\n"
-            "Then run `python \"X:/Cartoons/scripts/short.py\" qa \"" + SCENE_CPP + "\"` and return the qa_sheet path."
+            f"- Voice: {voice_spec}\n"
+            f"- Gate G14 Rule:\n{g14_ref}\n\n"
+            "Then run `short.py voice` to generate `out/" + film + "/" + film + "_voice.json`, backfill exact timestamps into `" + film + "_story_cues.md`, "
+            "run `short.py qa \"" + SCENE_CPP + "\"` plus cue-timestamp `--full` stills, and return the qa_sheet + cue still paths."
         ),
     )
     log("Scene assembled:", build_summary)
 
-    phase("4. QA & Continuity Critic")
+    phase("4. QA & Continuity Critic (incl. Hard Stop Gate G14)")
     qa_ref = (SKILL_DIR / "06_qa_critic.md").read_text(encoding="utf-8")
     critic = agent(role="QA Critic", model="inherit", schema=QA_SCHEMA)
     qa_report = await critic(
-        f"{qa_ref}\n\nInspect out/{film}/qa/qa_sheet.jpg for '{SCENE_CPP}' via read_file across all 6 gates.",
+        f"{qa_ref}\n\n{g14_ref}\n\nInspect out/{film}/qa/qa_sheet.jpg, `{film}_story_cues.md`, and cue-timestamp stills for '{SCENE_CPP}' via read_file across all 6 engine QA gates AND Gate G14.",
         QA_SCHEMA,
     )
 
-    if not qa_report["passed"]:
-        phase("5. Critic Polish Loop")
-        log("QA requested fixes:", qa_report["fixes"])
+    if not qa_report["passed"] or not qa_report["g14_passed"]:
+        phase("5. Critic & Gate G14 Polish Loop")
+        log("QA/G14 requested fixes:", qa_report["fixes"])
         await agent(
             role="Polish Fixer",
             model="inherit",
             schema=STR_SCHEMA,
             prompt=(
-                f"Fix every QA failure listed below in '{SCENE_CPP}' (or timing/voice), then rerun `short.py qa`:\n"
+                f"Fix every QA and Gate G14 failure listed below in '{SCENE_CPP}' (or timing/voice/story_cues), then rerun `short.py qa` and cue stills:\n"
                 f"{qa_report['fixes']}"
             ),
         )
         qa_report = await critic(
-            f"Re-inspect updated out/{film}/qa/qa_sheet.jpg and confirm all 6 gates pass.",
+            f"Re-inspect updated out/{film}/qa/qa_sheet.jpg and cue stills; confirm passed=true AND g14_passed=true.",
             QA_SCHEMA,
         )
-        if not qa_report["passed"]:
-            raise RuntimeError(f"QA Critic blocked release: {qa_report['fixes']}")
+        if not qa_report["passed"] or not qa_report["g14_passed"]:
+            raise RuntimeError(f"QA Critic / Gate G14 blocked release: {qa_report['fixes']}")
 
     phase("6. Platform Compliance & Virality Gates (Parallel)")
     comp_ref = (SKILL_DIR / "08_platform_compliance.md").read_text(encoding="utf-8")

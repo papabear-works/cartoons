@@ -74,6 +74,13 @@ jobs:
                       if shot != "-" and shots and shot not in shots:
                           errors.append(f"{voice}:{no}: shot '{shot}' not found in {timing.name}")
 
+              cues = film / f"{name}_story_cues.md"
+              if cues.exists():
+                  ctext = cues.read_text(encoding="utf-8")
+                  for required_col in ("Acoustic Window", "Literal Spoken Phrase", "Required 3D Entities", "Before→After"):
+                      if required_col not in ctext:
+                          errors.append(f"{cues}: missing Gate G14 column '{required_col}'")
+
           for check_dir in (Path("rigs"), Path("environments")):
               if check_dir.exists():
                   for hdr in sorted(check_dir.glob("*.h")):

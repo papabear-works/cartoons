@@ -31,6 +31,7 @@ A **9-specialist** production studio wired directly into `X:\CartoonsStudio` so 
 | 7. Ship | **Release Producer** | [07_release_producer.md](./references/07_release_producer.md) | `SHORT film --voice auto`, stream check, docs, CI checks, `--no-ff` merge to `main` |
 
 > **Two-Gate Strategy:** Both **Compliance** and **Virality/Retention** run upfront in `01 Story Architect` (preventing wasted renders) **and** in parallel pre-publish gates (`08` + `09`) before `07 Release Producer` ships.
+> **Hard Stop — Gate G14 (Story-Literal Visual Staging):** See [10_story_literal_g14.md](./references/10_story_literal_g14.md) and [story_cues_template.md](./resources/story_cues_template.md). Every concrete spoken character, prop, action verb, and before→after state in `<stem>_voice.txt` must exist in 3D and animate within `±0.5 s` of its locked `out/<stem>/<stem>_voice.json` cue (verified via `--full` cue stills in `06 QA Critic`).
 
 ## Execution Modes
 

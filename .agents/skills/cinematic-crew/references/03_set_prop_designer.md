@@ -16,7 +16,8 @@ Stage rich, believable 3D indoor/outdoor worlds (`town_env.h`, `series_cast.h`) 
 3. **Environmental Storytelling:** Place worn, story-carrying props (two mismatched mugs, torn lunch bag + tucked note card, mended wooden sparrow, doctor's medical tote) to communicate history visually before dialogue starts.
 4. **Tangent Elimination:** Never let fence tops, horizon lines, table rims, or window frames slice tangentially through a character's neck, head silhouette, or held prop. Shift camera height/angle or prop `z` slightly whenever two edges accidentally kiss.
 5. **Caption & UI Safe Placement:** Keep key ground props closer to the camera (below `78%` height) or elevated cleanly on furniture (`0.42–0.80 m`) so the `62–78%` caption band and bottom UI overlay never erase plot clues.
-6. **Engine Boundary:** Never edit `X:\Cartoons\engine/`; author studio props in `X:\CartoonsStudio\rigs\series_cast.h`/`.cpp` or `environments/`.
+6. **Gate G14 — Proactive Props & Before→After State:** Build every spoken prop missing from `town_env.h` / `series_cast.h` (never omit or substitute generic pans; see [10_story_literal_g14.md](./10_story_literal_g14.md)). Keep "before" vs "after" prop states physically separate so the "after" state is never spoiled early.
+7. **Engine Boundary:** Never edit `X:\Cartoons\engine/`; author studio props in `X:\CartoonsStudio\rigs\series_cast.h`/`.cpp` or `environments/`.
 
 ## Output Handoff (to Scene Builder)
 - Verified world/room configs, FG/MG/BG depth plan, and exact `{x, y, z}` prop contact coordinates.
