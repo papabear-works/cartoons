@@ -11,7 +11,11 @@ film = args["film"]
 brief = args["brief"]
 mode = args.get("mode", "produce")
 
-ROOT_DIR = Path(WORKSPACES[0]) if WORKSPACES else Path(".")
+_candidates = [Path(w) for w in WORKSPACES] + [Path("X:/CartoonsStudio"), Path(".")]
+ROOT_DIR = next(
+    (c for c in _candidates if (c / ".cartoonstudio").exists()),
+    Path("X:/CartoonsStudio") if Path("X:/CartoonsStudio").exists() else Path("."),
+)
 SKILL_DIR = ROOT_DIR / ".agents" / "skills" / "cinematic-crew" / "references"
 SCENE_CPP = f"{ROOT_DIR.as_posix()}/films/{film}/{film}.cpp"
 
