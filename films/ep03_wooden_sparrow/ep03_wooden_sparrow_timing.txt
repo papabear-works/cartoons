@@ -1,0 +1,5 @@
+# Ep 3: The Wooden Sparrow (~18.0 s)
+porch_drop      4.5  1
+proud_refusal   4.5  1
+secret_mend     4.5  1
+bedroom_gift    4.5  1

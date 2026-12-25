@@ -1,0 +1,5 @@
+# Ep 5: The Bench in Spring — Series Finale (~18.0 s)
+quiet_bench     4.5  1
+slow_steps      4.5  1
+six_cups        4.5  1
+mountain_home   4.5  1

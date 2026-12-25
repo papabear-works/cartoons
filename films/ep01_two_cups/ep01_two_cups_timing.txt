@@ -1,0 +1,5 @@
+# Ep 1: Two Cups Every Morning (~18.0 s)
+kitchen_pour   4.5  1
+walk_bench     4.5  1
+empty_half     4.5  1
+maya_sits      4.5  1

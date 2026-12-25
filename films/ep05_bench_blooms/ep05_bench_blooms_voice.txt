@@ -1,0 +1,5 @@
+# Ep 5: The Bench in Spring — Chatterbox TTS English Drama
+quiet_bench | sad | at=0.25 exag=0.50 cfg=0.45 seed=241 | For weeks, the bench stayed quiet at sunrise.
+slow_steps | excited | at=0.25 exag=0.55 cfg=0.45 seed=242 | Look! Grandpa Arthur is walking up Maple Ridge!
+six_cups | happy | at=0.25 exag=0.52 cfg=0.45 seed=243 | No more empty seats. I brought six warm cups!
+mountain_home | happy | at=0.25 exag=0.58 cfg=0.45 seed=244 | Home is never walls. It is who waits on the bench.

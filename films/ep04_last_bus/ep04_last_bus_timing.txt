@@ -1,0 +1,5 @@
+# Ep 4: The Midnight Bus Stop (~18.0 s)
+doc_arrive     4.5  1
+night_walk     4.5  1
+streetlamp     4.5  1
+town_waits     4.5  1

@@ -1,0 +1,5 @@
+# Ep 4: The Midnight Bus Stop — Chatterbox TTS English Drama
+doc_arrive | calm | at=0.25 exag=0.50 cfg=0.45 seed=231 | Arthur has a high fever. Stay with him, Evelyn.
+night_walk | sad | at=0.25 exag=0.50 cfg=0.45 seed=232 | Missed the last bus again. Three cold miles left.
+streetlamp | happy | at=0.25 exag=0.52 cfg=0.45 seed=233 | Claire! Wait right there. We came for you!
+town_waits | sad | at=0.25 exag=0.58 cfg=0.45 seed=234 | Kindness you plant returns when your storm hits.

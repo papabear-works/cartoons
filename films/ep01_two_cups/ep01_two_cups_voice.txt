@@ -1,0 +1,6 @@
+# Ep 1: Two Cups Every Morning — Chatterbox TTS English Drama
+# Format: shot | emotion | options | text
+kitchen_pour | calm | at=0.25 exag=0.45 cfg=0.45 seed=201 | Every morning at seven, Arthur pours two warm cups.
+walk_bench | sad | at=0.25 exag=0.48 cfg=0.45 seed=202 | Why does he still set one for someone gone?
+empty_half | sad | at=0.25 exag=0.52 cfg=0.45 seed=203 | Some habits are just love refusing to let go.
+maya_sits | calm | at=0.25 exag=0.55 cfg=0.45 seed=204 | You do not have to drink alone today, Grandpa.
