@@ -1,0 +1,5 @@
+# Ep 2: The Torn Lunchbox (~18.0 s)
+rush_bag      4.5  1
+maya_snap     4.5  1
+night_note    4.5  1
+front_window  4.5  1

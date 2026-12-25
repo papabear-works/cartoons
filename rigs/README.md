@@ -49,6 +49,9 @@ Reusable cut-out character rigs built outside `engine/` using `rk::Canvas`, `Ble
 - `presetKidRig()` — `Kid` age (`scale = 0.72`, `headScale = 1.15`, `eyeScale = 1.12`), `Pigtails` with hair ties, `Overalls`, `Shorts`, red sneakers
 - `presetBabyRig()` — `Baby` age (`scale = 0.50`, `headScale = 1.34`, `eyeScale = 1.24`), `BabyCurl` tuft, `pacifier`, rosy cheeks, `Onesie`, `Diaper`, `Mitten` hands, pink `Booties`
 
+Recurring drama series cast presets (`series_cast.h`, include sibling `<scene>_cast.cpp`):
+- `presetArthurRig()` (retired grandpa Arthur), `presetClaireRig()` (single mom Claire), `presetEvelynRig()` (kind neighbor Evelyn), `presetSamRig()` (village doctor Sam), plus props (`coffeeMug`, `carvedSparrow`, `paperLunchBag`, `noteCard`, `medicineTote`).
+
 ## Animation keys (`RigKey`)
 
 Supports `face` (`content`, `cheerful`, `grin`, `happy`, `laugh`, `smug`, `wink`, `surprised`, `shock`, `panic`, `nervous`, `angry`, `sad`, `tired`, `asleep`, `wince`, `dazed`), `gaze`, `browL`/`browR`, `talk` (`"happy"`, `"calm"`, `"angry"`, `"shout"`, `"worried"`, `"off"` — D-shape viseme lipsync with sculpted upper/lower teeth, burgundy palate, and tongue), automatic blinks (`blink` override), `yaw`, `lean`, `tilt`, `pop`, `squat`, `handPoseL`/`handPoseR`, `handL`/`handR`, `gripL`/`gripR`, `at` + `walk` + `stride`, and `sweat`. Also supports `beltCol` waistband/buckle rendering on tucked tops + trousers/shorts, and `eyewearCol` tinting across glasses & visors.
