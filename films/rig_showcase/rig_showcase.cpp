@@ -66,14 +66,15 @@ std::shared_ptr<World> lineupShot() {
 // ------------------------------------------------------------------ shot 2: hands & shoulders close-up
 std::shared_ptr<World> handsCloseShot() {
   auto w = street();
-  auto b = spawn(*w, presetBuilderRig(), {CX - 0.55, WALK_Y, CZ});
-  auto i = spawn(*w, presetIvyRig(), {CX + 0.55, WALK_Y, CZ});
+  auto b = spawn(*w, presetBuilderRig(), {CX - 0.68, WALK_Y, CZ});
+  auto i = spawn(*w, presetIvyRig(), {CX + 0.68, WALK_Y, CZ});
 
-  b->key({.t = 0, .dur = 0, .face = "grin", .handPoseL = HandPose::Open, .handPoseR = HandPose::Point, .handL = vec2{-105, 55}, .handR = vec2{110, 65}})
-      .key({.t = 1.2, .dur = 0.2, .handPoseL = HandPose::ThumbsUp, .handPoseR = HandPose::Peace, .handL = vec2{-102, 70}, .handR = vec2{108, 52}})
+  b->key({.t = 0, .dur = 0, .face = "grin", .pose = "shrug"})
+      .key({.t = 0.85, .dur = 0.28, .ease = "back", .pose = "armsUp", .face = "happy"})
+      .key({.t = 1.9, .dur = 0.28, .ease = "back", .pose = "point", .face = "smug"})
       .live(*w);
-  i->key({.t = 0, .dur = 0, .face = "wink", .handPoseL = HandPose::Peace, .handPoseR = HandPose::Wave, .handL = vec2{-96, 52}, .handR = vec2{102, 18}})
-      .key({.t = 1.2, .dur = 0.2, .handPoseL = HandPose::Grip, .handPoseR = HandPose::Open, .handL = vec2{-92, 95}, .handR = vec2{104, 60}})
+  i->key({.t = 0, .dur = 0, .face = "wink", .pose = "wave"})
+      .key({.t = 1.1, .dur = 0.28, .ease = "back", .pose = "hipsHands", .face = "smug"})
       .live(*w);
 
   w->camera = cameraPath({
@@ -101,21 +102,23 @@ std::shared_ptr<World> lowerShoesShot() {
   return w;
 }
 
-// ------------------------------------------------------------------ shot 4: walk cycle & 2.5D feel
+// ------------------------------------------------------------------ shot 4: true walking translation + hipBob + strut + counter-swing
 std::shared_ptr<World> walkMotionShot() {
   auto w = street();
-  auto b = spawn(*w, presetBuilderRig(), {CX - 0.4, WALK_Y, CZ});
-  auto l = spawn(*w, presetLeoRig(), {CX + 0.65, WALK_Y, CZ - 0.1});
+  auto b = spawn(*w, presetBuilderRig(), {CX - 1.25, WALK_Y, CZ + 0.35});
+  auto l = spawn(*w, presetLeoRig(), {CX + 1.25, WALK_Y, CZ + 0.15});
 
-  b->key({.t = 0, .dur = 0, .face = "grin", .at = vec3{CX - 0.4, WALK_Y, CZ}})
-      .key({.t = 0.01, .dur = 2.9, .at = vec3{CX - 0.4, WALK_Y, CZ}, .walk = true, .stride = 1.0, .handPoseL = HandPose::Open, .handPoseR = HandPose::Open})
+  b->key({.t = 0, .dur = 0, .face = "grin", .pose = "strut"})
+      .key({.t = 0.05, .dur = 2.65, .ease = "linear", .at = vec3{CX - 0.42, WALK_Y, CZ + 0.35}, .walk = true, .stride = 1.0, .strut = 0.85})
+      .key({.t = 2.72, .dur = 0.22, .ease = "back", .pose = "point", .face = "smug"})
       .live(*w);
-  l->key({.t = 0, .dur = 0, .face = "happy", .at = vec3{CX + 0.65, WALK_Y, CZ - 0.1}})
-      .key({.t = 0.01, .dur = 2.9, .at = vec3{CX + 0.65, WALK_Y, CZ - 0.1}, .walk = true, .stride = 1.2, .handPoseL = HandPose::Wave, .handPoseR = HandPose::Relaxed})
+  l->key({.t = 0, .dur = 0, .face = "happy", .pose = "relaxed"})
+      .key({.t = 0.05, .dur = 2.65, .ease = "linear", .at = vec3{CX + 0.42, WALK_Y, CZ + 0.15}, .walk = true, .stride = 1.05})
+      .key({.t = 2.72, .dur = 0.22, .ease = "back", .pose = "wave", .face = "grin"})
       .live(*w);
 
   w->camera = cameraPath({
-      {.t = 0, .p = {CX + 0.2, 1.38, CZ - 3.65}, .look = vec3{CX + 0.1, 1.15, CZ}, .fov = 68, .creep = 0.12},
+      {.t = 0, .p = {CX, 1.38, -10.35}, .look = vec3{CX, 1.15, CZ + 0.25}, .fov = 74, .creep = 0.08},
   });
   return w;
 }
