@@ -1,93 +1,146 @@
 # Cartoons Studio
 
-This folder holds your films. The skill (engine, commands, manuals) is in
-`X:\Cartoons`. Keep the two apart: you can update the skill without touching films.
+This folder holds your films, modular 2.5D character rigs, and CI/CD workflow.
+The core skill (engine, commands, manuals) stays untouched in `X:\Cartoons`.
+Keep the two apart: you can update the skill without touching studio work.
 
 ## Folder map
 
-    X:\CartoonsStudio\
-      README.md              this file
-      .cartoonstudio         marker: voice scripts can use paths from this folder
-      films\<name>\          one folder per film
-        <name>.cpp             the scene
-        <name>_timing.txt      shot lengths and order
-        <name>_voice.txt       what is said and how it feels
-        voice\                 optional reference clips for this film
-        out\                   everything rendered; safe to delete
-      voices\                shared speaker clips (6 to 15 s, clean, mono WAV)
+```text
+X:\CartoonsStudio\
+  .github\workflows\ci.yml     GitHub Actions CI (validates films, timings, voice & rigs)
+  .gitignore                   ignores out/, binaries, rendered media, TTS caches
+  .cartoonstudio               marker: voice scripts can resolve @ref paths from here
+  README.md                    this file
+  rigs\                        shared modular 2.5D character rig library (no engine edits)
+    README.md                  rig customization reference
+    custom_rig.h               RigSpec, enums, presets, ModularActor API
+    custom_rig.cpp             2-bone IK, hands, shoes, lower body, shoulders, card renderer
+  films\
+    box_tower\                 36 s YouTube Short testing skit (hook, loop, physics payoff)
+    rig_showcase\              12 s visual showcase of all 5 modular rig presets
+    <name>\                    one folder per film:
+      <name>.cpp                 the scene
+      <name>_rigs.cpp            optional: 1-line `#include "../../rigs/custom_rig.cpp"`
+      <name>_timing.txt          shot lengths and order (no rebuild on edit)
+      <name>_voice.txt           dialogue script (`shot | emotion | options | text`)
+      voice\                     optional reference clips for this film
+      out\                       everything rendered; ignored by git, safe to delete
+  voices\                      shared speaker clips (6 to 15 s, clean, mono WAV)
+```
 
-## Workflow
+## Current projects
 
-Open Git Bash and define the command once in the window:
+| Project | Length | Status | Notes |
+|---|---|---|---|
+| `films/box_tower/` | 36.0 s | Preview ready (`out/box_tower/box_tower_preview.mp4`) | 11 shots, hook → curiosity loop → `-4.9 t²` gravity payoff → seamless outro loop; fixed-seed `box_tower_voice.txt` ready for `--voice auto` |
+| `films/rig_showcase/` | 12.0 s | QA passed (`out/rig_showcase/qa/qa_sheet.jpg`) | 4 shots showcasing all 5 modular 2.5D rig presets, hand poses, lower body styles, shoes, and walk cycle |
 
-    SHORT() { python "X:/Cartoons/scripts/short.py" "$@"; }
+## CI/CD Branching & Merging Workflow
 
-1. Start a film. `walker` is on foot, `driver` is in a car:
+All new features, rigs, docs, and film projects follow a branch-and-merge flow to `main`:
 
-       SHORT new walker my_film --to "X:/CartoonsStudio/films/my_film"
+1. Create a short-lived branch from `main`:
+   - `feat/<name>` — new rig/animation/tool features
+   - `proj/<name>` — new films/shorts
+   - `fix/<name>` — bug or QA fixes
+   - `docs/<name>` — documentation updates
+2. Make changes and verify locally:
+   - Run `SHORT qa "X:/CartoonsStudio/films/<name>/<name>.cpp"` and inspect `out/<name>/qa/qa_sheet.jpg` across all 6 QA gates (`3D`, `Science`, `Space`, `Edges`, `Grip`, `Story`).
+   - Run `SHORT preview` before rendering full-size `SHORT film`.
+3. Commit and push the branch to `origin`:
+   - GitHub Actions ([ci.yml](.github/workflows/ci.yml)) runs automatically on `main`, `feat/**`, `fix/**`, `proj/**`, and PRs to `main`.
+   - CI checks `RK_SCENE(<name>)`, timing syntax, voice script emotions/shot names, rig `#pragma once` guards, and C++ delimiter balance.
+4. Merge cleanly into `main` (`git merge --no-ff <branch>`) and push `origin main`.
 
-2. Write the scene and `my_film_timing.txt`. Look at pictures first:
+> **License note:** Keep any remote for `X:\Cartoons` (the skill/engine itself) **private**. Your films and rigs in `X:\CartoonsStudio` are yours to host publicly or privately.
 
-       SHORT stills "X:/CartoonsStudio/films/my_film/my_film.cpp" walk:0,walk:1.2,react:0.6
-       SHORT sheet  "X:/CartoonsStudio/films/my_film/my_film.cpp"
+## Using Modular 2.5D Character Rigs
 
-3. Write the voice in `films\my_film\my_film_voice.txt`. One line per sentence:
+Films can use either the built-in `kit::Actor` (`max`, `ivy`, `gus`, `leo`) or the modular `studio::rig::ModularActor` from `rigs/` with the same inked cut-out 2.5D feel.
 
-       # shot | emotion | options | text
-       walk  | calm      | at=0.3 | Another morning on Maple Street.
-       react | surprised | at=0.2 | What is that up there?
-       react | scared    |        | It is falling!
+1. Add a 2-line sibling file `films/<name>/<name>_rigs.cpp` (compiled automatically by `short.py`):
 
-   - `shot`: the shot name from the timing file. Use `-` to place a line at a
-     time on the film clock with `at=<seconds>`.
-   - `emotion`: neutral, calm, happy, excited, surprised, angry, scared, sad,
-     shout. Each emotion sets the Chatterbox `exaggeration` and `cfg_weight`.
-     Higher exaggeration gives stronger feeling. Lower cfg gives slower,
-     more careful speech.
-   - `options` may be empty. `at=` seconds into the shot, `exag=` 0 to 1,
-     `cfg=` 0 to 1, `temp=`, `seed=`, `pause=` seconds after the line.
-   - The first line in a shot starts 0.2 s after the shot starts. Later lines
-     in the same shot follow the line before.
-   - Put `@ref voices/ivy.wav` on a line at the top to clone a voice. The path
-     is from the film folder, or from this studio folder.
+   ```cpp
+   #include "../../rigs/custom_rig.cpp"
+   ```
 
-4. Make the voice track:
+2. Include the header in `films/<name>/<name>.cpp`:
 
-       SHORT voice "X:/CartoonsStudio/films/my_film/my_film.cpp"
+   ```cpp
+   #include "../../rigs/custom_rig.h"
+   using namespace studio::rig;
+   ```
 
-   First time only: run `SHORT voice-setup` once. It installs Chatterbox TTS on
-   your NVIDIA GPU (about 4 GB on disk) in `%USERPROFILE%\.cache\cartoon-shorts\tts`.
-   The command prints each line with its time and warns when a line runs past
-   its shot. Lines that did not change are not made again.
+3. Start from a preset (`presetMaxRig()`, `presetIvyRig()`, `presetGusRig()`, `presetLeoRig()`, `presetBuilderRig()`) or customize any `RigSpec` field (see [rigs/README.md](rigs/README.md) for all enums and options).
 
-5. Run the QA gates. This makes a gate sheet with the first, middle and last
-   frame of every shot:
+## Film Workflow (`short.py`)
 
-       SHORT qa "X:/CartoonsStudio/films/my_film/my_film.cpp"
+Open Git Bash (or PowerShell) and define the helper once:
 
-   Open `out/my_film/qa/qa_sheet.jpg` and check the six gates in
-   `X:\Cartoons\reference\qa.md`: 3D, science, space, boundaries, hand grip,
-   story. Fix what fails, then run `SHORT qa` again. Add `--full` for full-size
-   pictures when you check a hand or a frame edge.
+```bash
+SHORT() { python "X:/Cartoons/scripts/short.py" "$@"; }
+```
 
-6. Check the picture, then render with the voice:
+1. **Start a film** (`walker` on foot, `driver` in a car):
 
-       SHORT preview "X:/CartoonsStudio/films/my_film/my_film.cpp" --voice auto
-       SHORT film    "X:/CartoonsStudio/films/my_film/my_film.cpp" --voice auto
+   ```bash
+   SHORT new walker my_film --to "X:/CartoonsStudio/films/my_film"
+   ```
 
-   `--voice auto` makes or refreshes the voice track from the script and puts
-   it under the film. `--voice path/to/clip.wav` uses a recording instead.
-   Add `--ref "X:/CartoonsStudio/voices/ivy.wav"` to force a reference voice.
+2. **Write the scene & timing**, then inspect stills and a contact sheet:
+
+   ```bash
+   SHORT stills "X:/CartoonsStudio/films/my_film/my_film.cpp" walk:0,walk:1.2,react:0.6
+   SHORT sheet  "X:/CartoonsStudio/films/my_film/my_film.cpp"
+   ```
+
+3. **Write the voice script** in `films/my_film/my_film_voice.txt`:
+
+   ```text
+   # shot | emotion | options | text
+   walk  | calm      | at=0.3 seed=101 | Another morning on Maple Street.
+   react | surprised | at=0.2 seed=102 | What is that up there?
+   react | scared    |        seed=103 | It is falling!
+   ```
+
+   - `shot`: shot name from `<name>_timing.txt`, or `-` for the film clock (`at=<seconds>`).
+   - `emotion`: `neutral`, `calm`, `happy`, `excited`, `surprised`, `angry`, `scared`, `sad`, `shout`.
+   - `options`: `at=`, `exag=`, `cfg=`, `temp=`, `seed=`, `pause=` (empty allowed).
+   - Optional header `@ref voices/ivy.wav` clones a speaker voice (resolved relative to the film folder or studio root).
+
+4. **Generate the voice track** (first run downloads the ~3 GB Chatterbox model to `%USERPROFILE%\.cache\cartoon-shorts\tts\hf`):
+
+   ```bash
+   SHORT voice "X:/CartoonsStudio/films/my_film/my_film.cpp"
+   ```
+
+5. **Run the 6 QA gates** (first, middle, and last frame of every shot):
+
+   ```bash
+   SHORT qa "X:/CartoonsStudio/films/my_film/my_film.cpp"
+   ```
+
+   Inspect `out/my_film/qa/qa_sheet.jpg` against `X:\Cartoons\reference\qa.md`. Use `--full` for close checks on hands, edges, or faces.
+
+6. **Render preview, then final 1080×1920 film**:
+
+   ```bash
+   SHORT preview "X:/CartoonsStudio/films/my_film/my_film.cpp" --voice auto
+   SHORT film    "X:/CartoonsStudio/films/my_film/my_film.cpp" --voice auto
+   ```
+
+   `--voice auto` builds/refreshes the Chatterbox voice track from `<name>_voice.txt`. Use `--voice path/to/clip.wav` for a pre-recorded/externally mixed audio track (music, SFX, multi-speaker).
 
 ## What goes where
 
-| File | Made by | Safe to edit? |
-|---|---|---|
-| `<name>.cpp` | `SHORT new`, then you | yes |
-| `<name>_timing.txt` | `SHORT new`, then you | yes; no rebuild needed |
-| `<name>_voice.txt` | you | yes; run `SHORT voice` again |
-| `voices/*.wav` | you | yes |
-| `out/<name>/qa/qa_sheet.jpg` | `SHORT qa` | no; made again in seconds |
-| `out/<name>/` | `SHORT` | no; delete it for a clean start |
+| File | Made by | Safe to edit? | Tracked in git? |
+|---|---|---|---|
+| `<name>.cpp`, `<name>_rigs.cpp` | `SHORT new` / you | yes | yes |
+| `<name>_timing.txt` | `SHORT new` / you | yes (no rebuild needed) | yes |
+| `<name>_voice.txt` | you | yes (re-run `SHORT voice`) | yes |
+| `rigs/custom_rig.h`, `rigs/custom_rig.cpp` | studio library | yes | yes |
+| `voices/*.wav` | you | yes | yes |
+| `out/<name>/` | `SHORT` | no (delete for a clean start) | no (ignored) |
 
 The skill manual is `X:\Cartoons\SKILL.md`. Errors: `X:\Cartoons\reference\troubleshooting.md`.
