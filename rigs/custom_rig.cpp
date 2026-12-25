@@ -109,6 +109,102 @@ void drawCapsule(Canvas& c, vec2 a, vec2 b, double w0, double w1, const std::str
   }
 }
 
+// Quadratic Bezier arm curve matching engine/src/kit/people_poses.cpp::bowArm (no stiff V-kink)
+struct BowCurve {
+  std::vector<vec2> pts;
+  vec2 endTangent;
+};
+
+BowCurve sampleBowArm(vec2 sh, vec2 wr, double sideSign, double armLen, int segs = 16) {
+  vec2 a = wr - sh;
+  double L = std::max(1.0, length(a));
+  double bend = 16.0 + 0.35 * std::max(0.0, armLen - L);
+  vec2 perp{a.y / L, -a.x / L};
+  if (perp.x * sideSign < 0) perp = perp * -1.0;  // always bow gracefully outward away from torso
+  vec2 e = a * 0.5 + perp * bend;
+  vec2 ctrl = sh + e * 2.0 - a * 0.5;
+  BowCurve out;
+  out.pts.reserve(segs + 1);
+  for (int i = 0; i <= segs; i++) {
+    double u = i / double(segs), r = 1.0 - u;
+    out.pts.push_back(sh * (r * r) + ctrl * (2.0 * r * u) + wr * (u * u));
+  }
+  out.endTangent = wr - ctrl;
+  if (length(out.endTangent) < 1e-3) out.endTangent = a;
+  return out;
+}
+
+// Smooth tapered ribbon along a sampled curve (with optional ink outline & shade band)
+void drawCurvedStrip(Canvas& c, const std::vector<vec2>& pts, double w0, double w1, const std::string& fill, const std::string& shade, double inkW) {
+  const int n = (int)pts.size();
+  if (n < 2) return;
+  std::vector<vec2> left(n), right(n), norm(n);
+  for (int i = 0; i < n; i++) {
+    vec2 d = pts[std::min(i + 1, n - 1)] - pts[std::max(i - 1, 0)];
+    double l = std::max(1.0, length(d));
+    norm[i] = {-d.y / l, d.x / l};
+    double w = lerp(w0, w1, i / double(n - 1));
+    left[i] = pts[i] + norm[i] * w;
+    right[i] = pts[i] - norm[i] * w;
+  }
+
+  auto emitRibbon = [&](double extra) {
+    c.beginPath();
+    c.moveTo(pts[0].x + norm[0].x * (w0 + extra), pts[0].y + norm[0].y * (w0 + extra));
+    for (int i = 1; i < n; i++) {
+      double w = lerp(w0, w1, i / double(n - 1)) + extra;
+      c.lineTo(pts[i].x + norm[i].x * w, pts[i].y + norm[i].y * w);
+    }
+    for (int i = n - 1; i >= 0; i--) {
+      double w = lerp(w0, w1, i / double(n - 1)) + extra;
+      c.lineTo(pts[i].x - norm[i].x * w, pts[i].y - norm[i].y * w);
+    }
+    c.closePath();
+  };
+
+  if (inkW > 0) {
+    // Cut-out ink shadow backing + outer ink border
+    c.save();
+    c.translate(3.0, 4.0);
+    filledCircle(c, pts.front().x, pts.front().y, w0 + inkW * 0.55, INK);
+    filledCircle(c, pts.back().x, pts.back().y, w1 + inkW * 0.55, INK);
+    emitRibbon(inkW * 0.55);
+    c.fillStyle(INK);
+    c.fill();
+    c.restore();
+
+    filledCircle(c, pts.front().x, pts.front().y, w0 + inkW * 0.5, INK);
+    filledCircle(c, pts.back().x, pts.back().y, w1 + inkW * 0.5, INK);
+    emitRibbon(inkW * 0.5);
+    c.fillStyle(INK);
+    c.fill();
+  }
+
+  filledCircle(c, pts.front().x, pts.front().y, w0, fill);
+  filledCircle(c, pts.back().x, pts.back().y, w1, fill);
+  emitRibbon(0.0);
+  c.fillStyle(fill);
+  c.fill();
+
+  if (!shade.empty()) {
+    c.beginPath();
+    for (int i = 0; i < n; i++) {
+      double w = lerp(w0, w1, i / double(n - 1)) * 0.25;
+      vec2 p = pts[i] - norm[i] * w;
+      if (i == 0) c.moveTo(p.x, p.y);
+      else c.lineTo(p.x, p.y);
+    }
+    for (int i = n - 1; i >= 0; i--) {
+      double w = lerp(w0, w1, i / double(n - 1)) * 0.92;
+      vec2 p = pts[i] - norm[i] * w;
+      c.lineTo(p.x, p.y);
+    }
+    c.closePath();
+    c.fillStyle(shade);
+    c.fill();
+  }
+}
+
 // ================================================================== improved hands
 void drawHand(Canvas& c, vec2 wrist, double dirAng, double sideSign, HandStyle style, HandPose pose, const std::string& skin) {
   if (style == HandStyle::InkBall) {
@@ -1059,34 +1155,35 @@ struct ModularActor::Impl {
     vec2 targetL = hTargetL ? (vec2{0, neckY} + *hTargetL) : defaultHL;
     vec2 targetR = hTargetR ? (vec2{0, neckY} + *hTargetR) : defaultHR;
 
-    double aSeg = spec.armLen * 0.5;
-    vec2 elL = solveIK(shL, targetL, aSeg, aSeg, 1);
-    vec2 elR = solveIK(shR, targetR, aSeg, aSeg, -1);
+    auto drawArm = [&](vec2 sh, vec2 wr, double sideSign, HandPose hp) {
+      // 1. Smooth curvy black ink arm along the full quadratic Bezier (same house feel as kit::Actor)
+      BowCurve curve = sampleBowArm(sh, wr, sideSign, spec.armLen, 16);
+      drawCurvedStrip(c, curve.pts, 6.2, 5.4, INK, "", 0.0);
 
-    auto drawArm = [&](vec2 sh, vec2 el, vec2 wr, double sideSign, HandPose hp) {
-      std::string upperCol = spec.sleeve == SleeveStyle::Sleeveless ? spec.skin : spec.topCol;
-      std::string upperShade = spec.sleeve == SleeveStyle::Sleeveless ? "rgba(170,150,145,0.2)" : spec.topShade;
-      std::string foreCol = (spec.sleeve == SleeveStyle::Long) ? spec.topCol : spec.skin;
-      std::string foreShade = (spec.sleeve == SleeveStyle::Long) ? spec.topShade : "rgba(170,150,145,0.2)";
+      // 2. Cover the upper portion (or full arm) in the sleeve garment along the exact same spline
+      if (spec.sleeve != SleeveStyle::Sleeveless) {
+        double frac = spec.sleeve == SleeveStyle::Long ? 1.0 : spec.sleeve == SleeveStyle::Rolled ? 0.56 : 0.36;
+        int endIdx = std::max(2, (int)std::lround(frac * (curve.pts.size() - 1)));
+        std::vector<vec2> sleevePts(curve.pts.begin(), curve.pts.begin() + endIdx + 1);
+        double wEnd = spec.sleeve == SleeveStyle::Long ? 11.4 : 13.8;
+        drawCurvedStrip(c, sleevePts, 14.8, wEnd, spec.topCol, spec.topShade, 7.2);
 
-      double wUpper = spec.sleeve == SleeveStyle::Sleeveless ? 11.0 : 15.0;
-      double wFore = spec.sleeve == SleeveStyle::Long ? 13.5 : 10.5;
-      drawCapsule(c, sh, el, wUpper, wUpper - 1.5, upperCol, upperShade, 7.5);
-      drawCapsule(c, el, wr, wFore, 9.5, foreCol, foreShade, 7.5);
-
-      if (spec.sleeve == SleeveStyle::Rolled) {
-        filledEllipse(c, el.x, el.y, 16.0, 9.5, 0, spec.topAccent, INK, 3.6);
-      } else if (spec.sleeve == SleeveStyle::Short) {
-        vec2 mid = sh + (el - sh) * 0.72;
-        filledEllipse(c, mid.x, mid.y, 16.0, 7.5, std::atan2(el.y - sh.y, el.x - sh.x) + PI / 2, spec.topShade, INK, 3.2);
+        vec2 endPt = sleevePts.back();
+        vec2 tan = endPt - sleevePts[sleevePts.size() - 2];
+        double cuffAng = std::atan2(tan.y, tan.x) + PI / 2.0;
+        if (spec.sleeve == SleeveStyle::Rolled) {
+          filledEllipse(c, endPt.x, endPt.y, 16.5, 9.0, cuffAng, spec.topAccent, INK, 3.6);
+        } else if (spec.sleeve == SleeveStyle::Short) {
+          filledEllipse(c, endPt.x, endPt.y, 16.2, 7.0, cuffAng, spec.topShade, INK, 3.2);
+        }
       }
 
-      double handAng = std::atan2(wr.y - el.y, wr.x - el.x);
+      double handAng = std::atan2(curve.endTangent.y, curve.endTangent.x);
       drawHand(c, wr, handAng, sideSign, spec.handStyle, hp, spec.skin);
     };
 
-    drawArm(shL, elL, targetL, -1.0, hPoseL);
-    drawArm(shR, elR, targetR, 1.0, hPoseR);
+    drawArm(shL, targetL, -1.0, hPoseL);
+    drawArm(shR, targetR, 1.0, hPoseR);
 
     // -------------------------------------------------------------- head & face
     drawHeadAndFace(c, spec, headC, yaw, tilt, face, gaze, blink, browL, browR, talk, t, sweat);
