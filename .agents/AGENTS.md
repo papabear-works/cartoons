@@ -13,5 +13,6 @@ When creating, revising, fixing, auditing, or shipping ANY film, series, rig, en
    - **Captions:** Keep `f.captions` <= 23 chars in the clear `62–78%` band; keep foreground props clear of caption height.
    - **Lighting:** Warm front fill inside `"roomNight"` scenes (`~1.1–1.3` intensity); never leave characters dark blue or washed out.
    - **2.5D Walk Depth:** When walking left → right (`strideDirX > 0`), near arm/leg (`L`) layer in front of the torso with backward-bending elbows and near leg consistently forward of far leg (`R`); reverse when walking right → left.
-   - **QA Before Film:** Always run `short.py qa <scene>.cpp` and inspect `qa_sheet.jpg` across all 6 gates (`3D`, `Science`, `Space`, `Edges`, `Grip`, `Story`) before rendering `--voice auto`.
+   - **Gate G14 (Story-Literal Visual Staging):** Every concrete spoken character, prop, verb, and before→after state must exist in 3D and animate within `±0.5 s` of its locked `out/<stem>/<stem>_voice.json` cue (logged in `<stem>_story_cues.md`, checked via `--full` cue stills; see `references/10_story_literal_g14.md`).
+   - **QA Before Film:** Always run `short.py qa <scene>.cpp` and inspect `qa_sheet.jpg` across all 6 gates (`3D`, `Science`, `Space`, `Edges`, `Grip`, `Story`) plus Gate G14 before rendering `--voice auto`.
    - **Branch & CI Flow:** Work on `feat/*`, `proj/*`, or `fix/*`, verify CI checks (`.github/workflows/ci.yml`), push, and merge `--no-ff` into `main`.

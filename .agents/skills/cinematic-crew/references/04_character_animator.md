@@ -19,7 +19,8 @@ Ensure every walking character visibly expresses the four core stride phases:
 3. **Plumb-Line Shoulders:** Keep shoulder anchors natural on the torso seam (never pinched toward the neck/collar) with symmetric counter-swing centered below each shoulder's plumb line.
 4. **Lip-Sync Discipline:** Anticipate stressed syllables, hit closed lips on `M/B/P`, prefer expressive holds over jittery frame-by-frame chatter, and keep **sad/worried** visemes downturned (`SAD_OPEN`/`SAD_OO`/`SAD_SHUT` — never upturned happy teeth/corner ticks).
 5. **Line of Action & Silhouette:** Hero poses must read clearly as black-and-white silhouettes with negative space around limbs, `ease = "back"` settles (`pop = 0.2..0.5`), and a visible change between `0.04 s` and shot end.
-6. **Pure Function of `t`:** Zero mutable counters across frames; keep actors with `w->keep(...)` and end timelines with `.live(*w)`. Any rig change in `custom_rig.cpp` must stay synced with `rig_customizer.html`.
+6. **Gate G14 — Literal Verb Binding (`±0.5 s`):** Bind every spoken action verb and before→after posture contrast in `<stem>_story_cues.md` directly to its locked `out/<stem>/<stem>_voice.json` cue timestamp via `RigKey` or pure-time `w->tick(...)` (see [10_story_literal_g14.md](./10_story_literal_g14.md)). No idle breathing while voiceover describes concrete motion.
+7. **Pure Function of `t`:** Zero mutable counters across frames; keep actors with `w->keep(...)` and end timelines with `.live(*w)`. Any rig change in `custom_rig.cpp` must stay synced with `rig_customizer.html`.
 
 ## Output Handoff (to Scene Builder & QA Critic)
 - Rig casting table, per-shot `RigKey` beats (`pose`, `face`, `talk`, `walk`, `stride`), and silhouette/rig parity verification.

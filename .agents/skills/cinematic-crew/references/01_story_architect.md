@@ -22,5 +22,6 @@ Engineer tight, emotionally resonant vertical dramas (12–45 s) built on causal
 
 ## Output Handoff (to Phase 2, Role 08 Compliance & Role 09 Virality)
 - Shot table: `shot_name | duration_s | but_therefore_link | location | cast | visual_change | spoken_line | caption (<=23 chars) | emotion`
+- **Gate G14 Story-Literal Visual Cue Table:** Write `films/<stem>/<stem>_story_cues.md` using [story_cues_template.md](../resources/story_cues_template.md) (see [10_story_literal_g14.md](./10_story_literal_g14.md)), extracting every spoken character/group/prop, action verb, before→after state contrast, and missing asset to add in `series_cast.h` / `town_env.h`.
 - `compliance_notes`: `{ audience, disclosure_required, ai_sensitive_topic_check, series_originality_delta, rights_plan }`
 - `virality_plan`: `{ scroll_stop_hook, curiosity_loop, share_trigger, rewatch_bridge, target_title }`
