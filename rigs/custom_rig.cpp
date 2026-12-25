@@ -808,6 +808,210 @@ void drawTorsoAndShoulders(Canvas& c, const RigSpec& s, double neckY, double hip
   }
 }
 
+// ================================================================== D-shape mouth & deterministic lipsync
+struct MouthParams {
+  bool closed = false;
+  double w = 21.0;          // half-width at mouth corners
+  double cornerY = -4.0;    // vertical corner offset (negative = lifted smile corners)
+  double topBow = 1.5;      // upper lip center curve offset (+ dips gently downward, - arches up)
+  double botY = 18.0;       // lower bowl depth below center
+  double roundO = 0.0;      // 0 = crisp D-shape, 1 = rounded O-vowel oval
+  double teethTop = 0.34;   // fraction of upper bowl showing sculpted teeth
+  double teethBot = 0.0;    // fraction of lower bowl showing lower teeth (grin / gritted)
+  double tongue = 0.55;     // 0..1 warm tongue mound height
+  int toothDivs = 0;        // >0 adds vertical tooth lines (grin / gritted)
+  bool cornerTicks = true;  // subtle smiling corner accents
+};
+
+MouthParams lerpMouth(const MouthParams& a, const MouthParams& b, double k) {
+  MouthParams m;
+  m.closed = b.closed;
+  m.w = lerp(a.w, b.w, k);
+  m.cornerY = lerp(a.cornerY, b.cornerY, k);
+  m.topBow = lerp(a.topBow, b.topBow, k);
+  m.botY = lerp(a.botY, b.botY, k);
+  m.roundO = lerp(a.roundO, b.roundO, k);
+  m.teethTop = lerp(a.teethTop, b.teethTop, k);
+  m.teethBot = lerp(a.teethBot, b.teethBot, k);
+  m.tongue = lerp(a.tongue, b.tongue, k);
+  m.toothDivs = (k < 0.5) ? a.toothDivs : b.toothDivs;
+  m.cornerTicks = (k < 0.5) ? a.cornerTicks : b.cornerTicks;
+  return m;
+}
+
+MouthParams visemeByMood(const std::string& mood, int idx) {
+  // Preston Blair inspired cartoon visemes anchored around the classic D-shape
+  static const MouthParams D_WIDE   {false, 22.5, -5.0,  1.5, 21.0, 0.05, 0.34, 0.00, 0.68, 0, true};
+  static const MouthParams D_SMILE  {false, 24.0, -7.0, -1.0, 16.5, 0.00, 0.40, 0.00, 0.48, 0, true};
+  static const MouthParams D_MID    {false, 18.5, -2.5,  1.0, 14.5, 0.10, 0.36, 0.00, 0.42, 0, true};
+  static const MouthParams D_SOFT   {false, 16.0,  1.5,  0.5, 12.5, 0.18, 0.30, 0.00, 0.35, 0, false};
+  static const MouthParams OO_VOWEL {false, 12.5,  0.0, -12.0, 16.0, 0.92, 0.16, 0.00, 0.46, 0, false};
+  static const MouthParams GRIT_CON {false, 20.5, -2.0, -4.5,  9.5, 0.25, 0.52, 0.50, 0.00, 4, false};
+  static const MouthParams CLOSED   {true,  14.5, -2.0,  4.0,  4.0, 0.00, 0.00, 0.00, 0.00, 0, false};
+
+  static const std::array<MouthParams, 8> happySeq = {D_WIDE, D_SMILE, GRIT_CON, D_WIDE, OO_VOWEL, CLOSED, D_SMILE, D_MID};
+  static const std::array<MouthParams, 8> angrySeq = {D_WIDE, GRIT_CON, D_MID, D_WIDE, OO_VOWEL, GRIT_CON, D_WIDE, D_MID};
+  static const std::array<MouthParams, 8> worrySeq = {D_SOFT, OO_VOWEL, CLOSED, D_MID, GRIT_CON, OO_VOWEL, CLOSED, D_SOFT};
+  static const std::array<MouthParams, 8> calmSeq  = {D_MID, D_SMILE, CLOSED, D_WIDE, OO_VOWEL, GRIT_CON, D_MID, CLOSED};
+
+  const auto& seq = (mood == "happy" || mood == "excited") ? happySeq
+                  : (mood == "angry" || mood == "shout")   ? angrySeq
+                  : (mood == "worried" || mood == "sad")   ? worrySeq
+                                                           : calmSeq;
+  uint32_t h = uint32_t(idx) * 2654435761u;
+  uint32_t pick = (uint32_t(idx) + (h >> 29)) % 8u;
+  return seq[pick];
+}
+
+MouthParams sampleLipsyncMouth(const std::string& mood, double t) {
+  const double rate = 8.5;
+  double ph = std::max(0.0, t) * rate;
+  int step = (int)std::floor(ph);
+  double frac = ph - step;
+  MouthParams a = visemeByMood(mood, step);
+  MouthParams b = visemeByMood(mood, step + 1);
+  if (a.closed && b.closed) return a;
+  if (a.closed != b.closed) {
+    // Fast lip-parting rule: teeth & dark palate pop open right away so no thin black smudge occurs
+    bool toOpen = a.closed && !b.closed;
+    double snap = toOpen ? 0.14 : 0.86;
+    if (frac < snap) return a;
+    double k = smoothstep(snap, 1.0, frac);
+    MouthParams m = toOpen ? b : a;
+    double openAmt = toOpen ? lerp(0.55, 1.0, k) : lerp(1.0, 0.55, smoothstep(0.0, snap, frac));
+    m.botY *= openAmt;
+    return m;
+  }
+  return lerpMouth(a, b, smoothstep(0.0, 0.55, frac));
+}
+
+void drawDMouth(Canvas& c, double cx, double cy, const MouthParams& m) {
+  if (m.closed) {
+    c.beginPath();
+    c.moveTo(cx - m.w, cy + m.cornerY);
+    c.quadraticCurveTo(cx, cy + m.topBow + 4.5, cx + m.w, cy + m.cornerY);
+    c.strokeStyle(INK);
+    c.lineWidth(4.2);
+    c.lineCap("round");
+    c.stroke();
+    return;
+  }
+
+  const double w = m.w;
+  const double cY = cy + m.cornerY;
+  const double tY = cy + m.topBow;
+  const double bY = cy + m.botY;
+  const double sideFlare = lerp(0.92, 1.02, m.roundO);
+
+  auto traceContour = [&]() {
+    c.beginPath();
+    c.moveTo(cx - w, cY);
+    c.quadraticCurveTo(cx, tY, cx + w, cY);
+    c.bezierCurveTo(cx + w * sideFlare, lerp(cY, bY, 0.64), cx + w * 0.56, bY, cx, bY);
+    c.bezierCurveTo(cx - w * 0.56, bY, cx - w * sideFlare, lerp(cY, bY, 0.64), cx - w, cY);
+    c.closePath();
+  };
+
+  const double topMin = std::min(cY, tY);
+  const double span = std::max(6.0, bY - topMin);
+
+  // 1. Deep burgundy mouth interior gradient (never flat monochrome)
+  traceContour();
+  Gradient bg = c.createLinearGradient(cx, topMin, cx, bY);
+  bg.addColorStop(0.0, "#2c080c");
+  bg.addColorStop(0.55, "#4c1218");
+  bg.addColorStop(1.0, "#681b23");
+  c.fillStyle(Paint(bg));
+  c.fill();
+
+  // 2. Clipped tongue + sculpted upper/lower teeth rows
+  c.save();
+  traceContour();
+  c.clip();
+
+  if (m.tongue > 0.05) {
+    double tgTop = bY - span * (0.34 * m.tongue);
+    double tgW = w * lerp(0.70, 0.62, m.roundO);
+    c.beginPath();
+    c.moveTo(cx - tgW, bY + 6.0);
+    c.bezierCurveTo(cx - tgW * 0.85, tgTop - 2.0, cx - tgW * 0.22, tgTop - 4.0, cx, tgTop + 1.5);
+    c.bezierCurveTo(cx + tgW * 0.22, tgTop - 4.0, cx + tgW * 0.85, tgTop - 2.0, cx + tgW, bY + 6.0);
+    c.closePath();
+    c.fillStyle("#ee6a78");
+    c.fill();
+    c.strokeStyle("#7d2029");
+    c.lineWidth(1.8);
+    c.stroke();
+    inkLine(c, {cx, tgTop + 2.5}, {cx, bY - 1.5}, "rgba(184,60,74,0.55)", 1.6);
+  }
+
+  if (m.teethTop > 0.04) {
+    double teethBotY = topMin + span * m.teethTop + 2.0;
+    c.beginPath();
+    c.moveTo(cx - w - 3.0, topMin - 6.0);
+    c.lineTo(cx + w + 3.0, topMin - 6.0);
+    c.lineTo(cx + w + 3.0, teethBotY - 1.5);
+    c.quadraticCurveTo(cx, teethBotY + 2.5, cx - w - 3.0, teethBotY - 1.5);
+    c.closePath();
+    c.fillStyle("#fffaf0");
+    c.fill();
+    c.strokeStyle("#4a2a2e");
+    c.lineWidth(1.6);
+    c.stroke();
+
+    if (m.toothDivs > 1) {
+      for (int i = 1; i < m.toothDivs; i++) {
+        double u = (double(i) / m.toothDivs - 0.5) * 1.72 * w;
+        inkLine(c, {cx + u, topMin - 2.0}, {cx + u * 0.96, teethBotY + 1.0}, "rgba(42,24,28,0.55)", 1.8);
+      }
+    }
+  }
+
+  if (m.teethBot > 0.04) {
+    double botTopY = bY - span * m.teethBot;
+    c.beginPath();
+    c.moveTo(cx - w - 3.0, bY + 6.0);
+    c.lineTo(cx - w - 3.0, botTopY + 1.5);
+    c.quadraticCurveTo(cx, botTopY - 2.5, cx + w + 3.0, botTopY + 1.5);
+    c.lineTo(cx + w + 3.0, bY + 6.0);
+    c.closePath();
+    c.fillStyle("#fffaf0");
+    c.fill();
+    c.strokeStyle("#4a2a2e");
+    c.lineWidth(1.6);
+    c.stroke();
+
+    if (m.toothDivs > 1) {
+      for (int i = 1; i < m.toothDivs; i++) {
+        double u = (double(i) / m.toothDivs - 0.5) * 1.72 * w;
+        inkLine(c, {cx + u * 0.96, botTopY}, {cx + u, bY + 2.0}, "rgba(42,24,28,0.55)", 1.8);
+      }
+    }
+  }
+
+  c.restore();
+
+  // 3. Clean unified ink lip outline + subtle corner smile ticks
+  traceContour();
+  c.strokeStyle(INK);
+  c.lineWidth(4.0);
+  c.lineJoin("round");
+  c.lineCap("round");
+  c.stroke();
+
+  if (m.cornerTicks && m.roundO < 0.3) {
+    for (double sx : {-1.0, 1.0}) {
+      c.beginPath();
+      c.moveTo(cx + sx * (w - 1.0), cY);
+      c.quadraticCurveTo(cx + sx * (w + 3.5), cY - 2.5, cx + sx * (w + 4.5), cY - 5.5);
+      c.strokeStyle(INK);
+      c.lineWidth(2.6);
+      c.lineCap("round");
+      c.stroke();
+    }
+  }
+}
+
 // ================================================================== head, temple-wrapped hair & clean Ball eyes
 void drawHeadAndFace(Canvas& c, const RigSpec& s, vec2 headC, double yaw, double tilt,
                      const std::string& face, vec2 gaze, double blink, double browL, double browR,
@@ -1147,37 +1351,35 @@ void drawHeadAndFace(Canvas& c, const RigSpec& s, vec2 headC, double yaw, double
     c.strokeStyle(INK);
     c.lineWidth(1.8);
     c.stroke();
+  } else if (!talk.empty() && talk != "off") {
+    drawDMouth(c, shiftX, my - 3.0, sampleLipsyncMouth(talk, t));
+  } else if (shock) {
+    MouthParams mShock{false, 15.5, 0.0, -15.0, 20.0, 0.95, 0.16, 0.0, 0.45, 0, false};
+    drawDMouth(c, shiftX, my - 2.0, mShock);
+  } else if (face == "happy" || face == "laugh") {
+    MouthParams mHappy{false, 23.5, -7.0, -1.5, 17.5, 0.0, 0.36, 0.0, 0.56, 0, true};
+    drawDMouth(c, shiftX, my - 4.0, mHappy);
+  } else if (face == "grin") {
+    MouthParams mGrin{false, 26.5, -8.5, 3.5, 14.5, 0.0, 0.48, 0.46, 0.0, 5, true};
+    drawDMouth(c, shiftX, my - 4.0, mGrin);
+  } else if (face == "smug" || face == "wink" || face == "content") {
+    c.beginPath();
+    c.moveTo(shiftX - 16, my - 2);
+    c.quadraticCurveTo(shiftX + 1, my + 11, shiftX + 19, my - 7);
+    c.strokeStyle(INK);
+    c.lineWidth(4.4);
+    c.lineCap("round");
+    c.stroke();
+  } else if (face == "nervous" || face == "sad" || face == "wince") {
+    c.beginPath();
+    c.moveTo(shiftX - 16, my + 5);
+    c.quadraticCurveTo(shiftX, my - 8, shiftX + 16, my + 5);
+    c.strokeStyle(INK);
+    c.lineWidth(4.2);
+    c.lineCap("round");
+    c.stroke();
   } else {
-    double talkOpen = (!talk.empty() && talk != "off") ? (0.4 + 0.6 * std::fabs(std::sin(t * 15.0))) : 0.0;
-    if (talkOpen > 0.45 || shock) {
-      filledEllipse(c, shiftX, my, shock ? 16.0 : 19.0, shock ? 18.0 : 10.0 + talkOpen * 9.0, 0, "#5e1e26", INK, 3.8);
-    } else if (face == "grin" || face == "happy") {
-      c.beginPath();
-      c.arc(shiftX, my - 7, 20, 0.2, PI - 0.2);
-      c.fillStyle("#ffffff");
-      c.fill();
-      c.strokeStyle(INK);
-      c.lineWidth(4.0);
-      c.stroke();
-    } else if (face == "smug" || face == "wink" || face == "content") {
-      c.beginPath();
-      c.moveTo(shiftX - 16, my - 2);
-      c.quadraticCurveTo(shiftX + 1, my + 11, shiftX + 19, my - 7);
-      c.strokeStyle(INK);
-      c.lineWidth(4.4);
-      c.lineCap("round");
-      c.stroke();
-    } else if (face == "nervous" || face == "sad" || face == "wince") {
-      c.beginPath();
-      c.moveTo(shiftX - 16, my + 5);
-      c.quadraticCurveTo(shiftX, my - 8, shiftX + 16, my + 5);
-      c.strokeStyle(INK);
-      c.lineWidth(4.2);
-      c.lineCap("round");
-      c.stroke();
-    } else {
-      inkLine(c, {shiftX - 14, my}, {shiftX + 14, my}, INK, 4.2);
-    }
+    inkLine(c, {shiftX - 14, my}, {shiftX + 14, my}, INK, 4.2);
   }
 
   if (sweat > 0.1) {
