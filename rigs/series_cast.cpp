@@ -1,4 +1,4 @@
-// Implementation of recurring Maple Ridge drama cast & inked props.
+// Implementation of recurring PapaBear's Town drama cast & inked props.
 #include "series_cast.h"
 
 namespace studio::cast {

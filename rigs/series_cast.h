@@ -1,5 +1,5 @@
 #pragma once
-// Recurring English drama cast presets ("Maple Ridge") & hand-held narrative props.
+// Recurring English drama cast presets ("PapaBear's Town") & hand-held narrative props.
 #include "custom_rig.h"
 
 namespace studio::cast {

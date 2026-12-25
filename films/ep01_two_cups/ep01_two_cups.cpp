@@ -1,4 +1,4 @@
-// Ep 1: Two Cups Every Morning — Series: "Maple Ridge"
+// Ep 1: Two Cups Every Morning — Series: "PapaBear's Town"
 // Life Lesson: Presence costs nothing; quietly sitting beside someone heals an unspoken ache.
 #include "../../environments/town_env.h"
 #include "../../rigs/series_cast.h"

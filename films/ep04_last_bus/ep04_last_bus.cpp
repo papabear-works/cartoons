@@ -1,4 +1,4 @@
-// Ep 4: The Midnight Bus Stop — Series: "Maple Ridge"
+// Ep 4: The Midnight Bus Stop — Series: "PapaBear's Town"
 // Life Lesson: Kindness you plant in quiet seasons blooms into shelter when your own storm hits.
 #include "../../environments/town_env.h"
 #include "../../rigs/series_cast.h"
