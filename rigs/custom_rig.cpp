@@ -1,4 +1,6 @@
 // Implementation of the modular 2.5D character rig library (no edits to engine/).
+// Matches engine/src/kit/people_*.cpp line hierarchy, unified 2-pass silhouettes,
+// bounded bowArm curves, temple-wrapped hair, and clean eye/shoe/hand anatomy.
 #include "custom_rig.h"
 #include <algorithm>
 #include <cmath>
@@ -6,11 +8,11 @@
 namespace studio::rig {
 namespace {
 
-const std::string INK = "#191c26";
-constexpr double FIG_UNIT = 0.0028;  // metres per figure unit (matches engine/src/kit/people.h)
-constexpr double HEAD_R = 96.0;
+const std::string INK = "#231c20";         // warm dark ink matching engine INK ("#33262a")
+const std::string EYE_DARK = "#231c20";
+constexpr double FIG_UNIT = 0.0028;        // metres per figure unit
+constexpr double HEAD_R = 98.0;
 
-// Small drawing helpers matching the 2.5D inked cut-out house style
 void inkLine(Canvas& c, vec2 a, vec2 b, const std::string& col, double w) {
   c.beginPath();
   c.moveTo(a.x, a.y);
@@ -46,70 +48,7 @@ void filledEllipse(Canvas& c, double x, double y, double rx, double ry, double r
   }
 }
 
-// Analytical 2-bone IK in 2D canvas space (y down). bend = +1 bends right/outward, -1 bends left/inward.
-vec2 solveIK(vec2 root, vec2 target, double len1, double len2, double bend) {
-  vec2 d = target - root;
-  double dist = clamp(length(d), std::fabs(len1 - len2) + 2.0, len1 + len2 - 1.0);
-  double baseAng = std::atan2(d.y, d.x);
-  double cosA = clamp((len1 * len1 + dist * dist - len2 * len2) / (2.0 * len1 * dist), -1.0, 1.0);
-  double a = std::acos(cosA);
-  double ang = baseAng + bend * a;
-  return {root.x + std::cos(ang) * len1, root.y + std::sin(ang) * len1};
-}
-
-// Draw a tapered limb capsule with thick cut-out outline + shaded interior
-void drawCapsule(Canvas& c, vec2 a, vec2 b, double w0, double w1, const std::string& fill, const std::string& shade, double inkW = 7.0) {
-  vec2 d = b - a;
-  double l = std::max(1.0, length(d));
-  vec2 n{-d.y / l, d.x / l};
-
-  auto poly = [&](double extra) {
-    c.beginPath();
-    c.moveTo(a.x + n.x * (w0 + extra), a.y + n.y * (w0 + extra));
-    c.lineTo(b.x + n.x * (w1 + extra), b.y + n.y * (w1 + extra));
-    c.lineTo(b.x - n.x * (w1 + extra), b.y - n.y * (w1 + extra));
-    c.lineTo(a.x - n.x * (w0 + extra), a.y - n.y * (w0 + extra));
-    c.closePath();
-  };
-
-  // Cut-out ink backing (dragged slightly down-right toward shade side)
-  c.save();
-  c.translate(3.5, 4.5);
-  filledCircle(c, a.x, a.y, w0 + inkW * 0.55, INK);
-  filledCircle(c, b.x, b.y, w1 + inkW * 0.55, INK);
-  poly(inkW * 0.55);
-  c.fillStyle(INK);
-  c.fill();
-  c.restore();
-
-  // Main ink border
-  filledCircle(c, a.x, a.y, w0 + inkW * 0.5, INK);
-  filledCircle(c, b.x, b.y, w1 + inkW * 0.5, INK);
-  poly(inkW * 0.5);
-  c.fillStyle(INK);
-  c.fill();
-
-  // Lit fill
-  filledCircle(c, a.x, a.y, w0, fill);
-  filledCircle(c, b.x, b.y, w1, fill);
-  poly(0);
-  c.fillStyle(fill);
-  c.fill();
-
-  // Subtle shade band along lower/right side
-  if (!shade.empty()) {
-    c.beginPath();
-    c.moveTo(a.x - n.x * (w0 * 0.2), a.y - n.y * (w0 * 0.2));
-    c.lineTo(b.x - n.x * (w1 * 0.2), b.y - n.y * (w1 * 0.2));
-    c.lineTo(b.x - n.x * (w1 * 0.9), b.y - n.y * (w1 * 0.9));
-    c.lineTo(a.x - n.x * (w0 * 0.9), a.y - n.y * (w0 * 0.9));
-    c.closePath();
-    c.fillStyle(shade);
-    c.fill();
-  }
-}
-
-// Quadratic Bezier arm curve matching engine/src/kit/people_poses.cpp::bowArm (no stiff V-kink)
+// Bounded quadratic Bezier arm curve matching engine/src/kit/people_poses.cpp::bowArm
 struct BowCurve {
   std::vector<vec2> pts;
   vec2 endTangent;
@@ -118,9 +57,13 @@ struct BowCurve {
 BowCurve sampleBowArm(vec2 sh, vec2 wr, double sideSign, double armLen, int segs = 16) {
   vec2 a = wr - sh;
   double L = std::max(1.0, length(a));
-  double bend = 16.0 + 0.35 * std::max(0.0, armLen - L);
+  // Bounded natural outward bow (never spikes into chicken-wing elbows)
+  double bend = clamp(0.10 * L + 0.06 * std::max(0.0, armLen - L), 7.0, 17.0);
   vec2 perp{a.y / L, -a.x / L};
-  if (perp.x * sideSign < 0) perp = perp * -1.0;  // always bow gracefully outward away from torso
+  if (perp.x * sideSign < 0) perp = perp * -1.0;
+  // When wrist is raised above shoulder, keep curve bowing gracefully underarm/outward
+  if (a.y < -15.0 && perp.y < 0) perp = perp * -1.0;
+
   vec2 e = a * 0.5 + perp * bend;
   vec2 ctrl = sh + e * 2.0 - a * 0.5;
   BowCurve out;
@@ -134,18 +77,30 @@ BowCurve sampleBowArm(vec2 sh, vec2 wr, double sideSign, double armLen, int segs
   return out;
 }
 
-// Smooth tapered ribbon along a sampled curve (with optional ink outline & shade band)
-void drawCurvedStrip(Canvas& c, const std::vector<vec2>& pts, double w0, double w1, const std::string& fill, const std::string& shade, double inkW) {
+// Continuous quadratic Bezier leg path (zero knee joint circles or cowboy bowing)
+std::vector<vec2> sampleLegCurve(vec2 hip, vec2 ank, double sideSign, double squat, double walkSwing, int segs = 12) {
+  vec2 mid = (hip + ank) * 0.5;
+  double outward = sideSign * (2.2 + 12.0 * squat) + walkSwing * 0.35;
+  vec2 ctrl = mid + vec2{outward, -4.0 * squat};
+  std::vector<vec2> pts;
+  pts.reserve(segs + 1);
+  for (int i = 0; i <= segs; i++) {
+    double u = i / double(segs), r = 1.0 - u;
+    pts.push_back(hip * (r * r) + ctrl * (2.0 * r * u) + ank * (u * u));
+  }
+  return pts;
+}
+
+// Smooth tapered ribbon along a sampled curve (2-pass unified silhouette, zero internal seams)
+void drawCurvedStrip(Canvas& c, const std::vector<vec2>& pts, double w0, double w1,
+                     const std::string& fill, const std::string& shade, double inkW, bool roundEnds = true) {
   const int n = (int)pts.size();
   if (n < 2) return;
-  std::vector<vec2> left(n), right(n), norm(n);
+  std::vector<vec2> norm(n);
   for (int i = 0; i < n; i++) {
     vec2 d = pts[std::min(i + 1, n - 1)] - pts[std::max(i - 1, 0)];
     double l = std::max(1.0, length(d));
     norm[i] = {-d.y / l, d.x / l};
-    double w = lerp(w0, w1, i / double(n - 1));
-    left[i] = pts[i] + norm[i] * w;
-    right[i] = pts[i] - norm[i] * w;
   }
 
   auto emitRibbon = [&](double extra) {
@@ -163,25 +118,30 @@ void drawCurvedStrip(Canvas& c, const std::vector<vec2>& pts, double w0, double 
   };
 
   if (inkW > 0) {
-    // Cut-out ink shadow backing + outer ink border
     c.save();
-    c.translate(3.0, 4.0);
-    filledCircle(c, pts.front().x, pts.front().y, w0 + inkW * 0.55, INK);
-    filledCircle(c, pts.back().x, pts.back().y, w1 + inkW * 0.55, INK);
-    emitRibbon(inkW * 0.55);
+    c.translate(2.5, 3.5);
+    if (roundEnds) {
+      filledCircle(c, pts.front().x, pts.front().y, w0 + inkW * 0.52, INK);
+      filledCircle(c, pts.back().x, pts.back().y, w1 + inkW * 0.52, INK);
+    }
+    emitRibbon(inkW * 0.52);
     c.fillStyle(INK);
     c.fill();
     c.restore();
 
-    filledCircle(c, pts.front().x, pts.front().y, w0 + inkW * 0.5, INK);
-    filledCircle(c, pts.back().x, pts.back().y, w1 + inkW * 0.5, INK);
-    emitRibbon(inkW * 0.5);
+    if (roundEnds) {
+      filledCircle(c, pts.front().x, pts.front().y, w0 + inkW * 0.48, INK);
+      filledCircle(c, pts.back().x, pts.back().y, w1 + inkW * 0.48, INK);
+    }
+    emitRibbon(inkW * 0.48);
     c.fillStyle(INK);
     c.fill();
   }
 
-  filledCircle(c, pts.front().x, pts.front().y, w0, fill);
-  filledCircle(c, pts.back().x, pts.back().y, w1, fill);
+  if (roundEnds) {
+    filledCircle(c, pts.front().x, pts.front().y, w0, fill);
+    filledCircle(c, pts.back().x, pts.back().y, w1, fill);
+  }
   emitRibbon(0.0);
   c.fillStyle(fill);
   c.fill();
@@ -205,410 +165,418 @@ void drawCurvedStrip(Canvas& c, const std::vector<vec2>& pts, double w0, double 
   }
 }
 
-// ================================================================== improved hands
+// ================================================================== unified 2-pass hands
+// Pass 0 paints the full outer INK silhouette (palm + fingers + thumb); Pass 1 fills skin cleanly inside.
 void drawHand(Canvas& c, vec2 wrist, double dirAng, double sideSign, HandStyle style, HandPose pose, const std::string& skin) {
   if (style == HandStyle::InkBall) {
-    filledCircle(c, wrist.x, wrist.y, 13.5, INK);
+    filledCircle(c, wrist.x, wrist.y, 11.5, INK);
     return;
   }
 
   c.save();
   c.translate(wrist.x, wrist.y);
-  c.rotate(dirAng);
-  c.scale(1.0, sideSign);  // mirror cleanly for left vs right hand
+  // Keep hand orientation upright/natural for ThumbsUp; otherwise follow arm tangent
+  double rot = (pose == HandPose::ThumbsUp) ? 0.0 : dirAng;
+  c.rotate(rot);
+  double flipY = (pose == HandPose::ThumbsUp) ? 1.0 : (std::cos(dirAng) < 0 ? -sideSign : sideSign);
+  c.scale(1.0, flipY);
 
-  const double palmR = style == HandStyle::Mitten ? 14.5 : 13.0;
-  auto finger = [&](double x0, double y0, double len, double w, double ang) {
-    c.save();
-    c.translate(x0, y0);
-    c.rotate(ang);
-    // ink silhouette
-    c.beginPath();
-    c.roundRect(-w, -w * 0.65, len + w * 2, w * 1.3, w * 0.65);
-    c.fillStyle(INK);
-    c.fill();
-    // fill
-    c.beginPath();
-    c.roundRect(-w * 0.45, -w * 0.35, len + w * 0.9, w * 0.7, w * 0.35);
-    c.fillStyle(skin);
-    c.fill();
-    c.restore();
-  };
+  const double palmR = style == HandStyle::Mitten ? 11.5 : 10.2;
+  const double inkExpand = 3.2;
 
-  if (style == HandStyle::Mitten) {
-    filledEllipse(c, 10, 0, palmR + 4, palmR - 1, 0, INK);
-    filledEllipse(c, 10, 0, palmR, palmR - 4.5, 0, skin);
-    // Thumb bump
-    finger(3, -10, 12, 6.2, -0.75);
-    if (pose == HandPose::Point) finger(16, -2, 16, 4.8, 0.0);
-    if (pose == HandPose::ThumbsUp) finger(4, -14, 15, 5.4, -1.45);
-    c.restore();
-    return;
-  }
+  for (int pass = 0; pass < 2; pass++) {
+    const std::string& col = (pass == 0) ? INK : skin;
+    const double pad = (pass == 0) ? inkExpand : 0.0;
 
-  // Cartoon4 / Cartoon5 articulated hands
-  const int count = (style == HandStyle::Cartoon5) ? 4 : 3;  // main fingers excluding thumb
-  const double spreadStart = count == 4 ? -9.0 : -7.5;
-  const double spreadStep = count == 4 ? 6.0 : 7.5;
+    auto lobe = [&](double x0, double y0, double len, double r, double ang) {
+      c.save();
+      c.translate(x0, y0);
+      c.rotate(ang);
+      c.beginPath();
+      c.roundRect(-r - pad, -r - pad, len + (r + pad) * 2.0, (r + pad) * 2.0, r + pad);
+      c.fillStyle(col);
+      c.fill();
+      c.restore();
+    };
 
-  // Palm outline + fill (cut-out feel)
-  filledEllipse(c, 9.5, 0.5, palmR + 3.8, palmR + 2.2, 0, INK);
-  filledEllipse(c, 9.5, 0.5, palmR - 0.5, palmR - 2.0, 0, skin);
+    if (style == HandStyle::Mitten) {
+      filledEllipse(c, 8.0, 0.0, palmR + 2.5 + pad, palmR - 1.0 + pad, 0, col);
+      lobe(3.0, -7.5, 9.0, 4.4, -0.75);
+      if (pose == HandPose::Point) lobe(13.0, -1.5, 13.0, 3.6, 0.0);
+      if (pose == HandPose::ThumbsUp) lobe(3.0, -10.5, 12.0, 4.2, -1.57);
+      continue;
+    }
 
-  // Finger layouts by pose
-  switch (pose) {
-    case HandPose::Open:
-    case HandPose::Wave: {
-      for (int i = 0; i < count; i++) {
-        double fy = spreadStart + i * spreadStep;
-        double flen = (i == 1 ? 17.5 : i == count - 1 ? 13.0 : 15.5);
-        finger(16, fy, flen, 4.6, (fy / 14.0) * 0.42);
+    const int count = (style == HandStyle::Cartoon5) ? 4 : 3;
+    const double spreadStart = count == 4 ? -6.5 : -5.5;
+    const double spreadStep = count == 4 ? 4.4 : 5.5;
+
+    // Palm base
+    filledEllipse(c, 8.0, 0.0, palmR + pad, palmR - 1.0 + pad, 0, col);
+
+    switch (pose) {
+      case HandPose::Open:
+      case HandPose::Wave: {
+        for (int i = 0; i < count; i++) {
+          double fy = spreadStart + i * spreadStep;
+          double flen = (i == 1 ? 13.0 : i == count - 1 ? 9.5 : 11.5);
+          lobe(12.5, fy, flen, 3.1, (fy / 12.0) * 0.38);
+        }
+        lobe(5.0, -8.5, 10.5, 3.4, -0.88);
+        break;
       }
-      finger(6, -11, 13.5, 5.0, -0.92);  // thumb
-      break;
-    }
-    case HandPose::Point: {
-      for (int i = 1; i < count; i++) finger(12, spreadStart + i * spreadStep, 6.5, 4.6, 0.25);
-      finger(17, -5.5, 19.5, 4.7, -0.08);  // extended index
-      finger(7, -10.5, 10.5, 4.8, -0.55);  // tucked thumb
-      break;
-    }
-    case HandPose::Peace: {
-      finger(17, -6.5, 18.5, 4.6, -0.26);
-      finger(17, 0.5, 18.0, 4.6, 0.24);
-      for (int i = 2; i < count; i++) finger(12, spreadStart + i * spreadStep, 6.0, 4.5, 0.3);
-      finger(7, -9.5, 10.0, 4.7, -0.45);
-      break;
-    }
-    case HandPose::ThumbsUp: {
-      for (int i = 0; i < count; i++) finger(13, spreadStart + i * spreadStep, 6.0, 4.7, 0.15);
-      finger(6, -13, 16.5, 5.2, -1.45);
-      break;
-    }
-    case HandPose::Fist:
-    case HandPose::Grip: {
-      for (int i = 0; i < count; i++) {
-        double fy = spreadStart + i * spreadStep;
-        filledEllipse(c, 16.5, fy, 6.2, 4.6, 0, INK);
-        filledEllipse(c, 16.5, fy, 3.6, 2.3, 0, skin);
+      case HandPose::Point: {
+        for (int i = 1; i < count; i++) lobe(10.5, spreadStart + i * spreadStep, 4.0, 3.0, 0.15);
+        lobe(13.5, -4.0, 15.0, 3.2, -0.04);  // extended index along arm tangent
+        lobe(6.0, -8.0, 8.0, 3.2, -0.52);
+        break;
       }
-      finger(7, -9.5, 11.5, 4.8, -0.22);
-      if (pose == HandPose::Grip) inkLine(c, {11, -6}, {11, 7}, "#9c7260", 1.8);
-      break;
-    }
-    case HandPose::Relaxed:
-    default: {
-      for (int i = 0; i < count; i++) {
-        double fy = spreadStart + i * spreadStep;
-        finger(15, fy, 11.5 + (i == 1 ? 2.5 : 0), 4.6, 0.18 + i * 0.08);
+      case HandPose::Peace: {
+        lobe(13.5, -4.8, 14.5, 3.1, -0.22);
+        lobe(13.5, 1.2, 14.0, 3.1, 0.20);
+        for (int i = 2; i < count; i++) lobe(10.0, spreadStart + i * spreadStep, 3.8, 3.0, 0.25);
+        lobe(5.5, -7.5, 8.0, 3.2, -0.42);
+        break;
       }
-      finger(6, -10.5, 11.5, 4.9, -0.68);
-      break;
+      case HandPose::ThumbsUp: {
+        // Upright fist + strong upward thumb
+        filledEllipse(c, 4.0, 2.0, 11.0 + pad, 9.5 + pad, 0, col);
+        lobe(2.0, -9.0, 14.5, 3.6, -1.57);
+        break;
+      }
+      case HandPose::Fist:
+      case HandPose::Grip: {
+        filledEllipse(c, 10.5, 0.5, 10.5 + pad, 9.0 + pad, 0, col);
+        lobe(5.5, -7.0, 8.5, 3.2, -0.28);
+        break;
+      }
+      case HandPose::Relaxed:
+      default: {
+        for (int i = 0; i < count; i++) {
+          double fy = spreadStart + i * spreadStep;
+          lobe(12.0, fy, 8.5 + (i == 1 ? 1.8 : 0.0), 3.0, 0.14 + i * 0.06);
+        }
+        lobe(5.0, -8.0, 8.5, 3.3, -0.62);
+        break;
+      }
     }
   }
 
-  // Subtle palm crease line for readable cartoon anatomy
-  inkLine(c, {8, -2}, {13, 5}, "rgba(120,82,70,0.45)", 1.7);
+  // Thin interior knuckle/palm creases only (1.5 px, never thick borders)
+  if (style != HandStyle::Mitten) {
+    if (pose == HandPose::Fist || pose == HandPose::Grip || pose == HandPose::ThumbsUp) {
+      for (int i = -1; i <= 1; i++) inkLine(c, {7.5, i * 4.2}, {13.5, i * 4.2}, "rgba(110,72,62,0.55)", 1.5);
+    } else {
+      inkLine(c, {6.5, -1.5}, {10.5, 3.5}, "rgba(110,72,62,0.45)", 1.5);
+    }
+  }
   c.restore();
 }
 
-// ================================================================== feet / shoes styles
-void drawShoe(Canvas& c, vec2 ankle, double facingSign, ShoeStyle style, const std::string& shoeCol, const std::string& soleCol, const std::string& skin, const std::string& sockCol) {
+// ================================================================== feet / shoes (2-pass silhouette, flush sole at y = +22)
+void drawShoe(Canvas& c, vec2 ankle, double facingSign, ShoeStyle style,
+              const std::string& shoeCol, const std::string& soleCol, const std::string& skin, const std::string& sockCol) {
   c.save();
   c.translate(ankle.x, ankle.y);
   c.scale(facingSign, 1.0);
 
-  if (style == ShoeStyle::Barefoot) {
+  // Sock cuff sits above ankle inside shoe top (never pokes below sole!)
+  if (style == ShoeStyle::Sneakers || style == ShoeStyle::Loafers) {
     c.beginPath();
-    c.roundRect(-14, -4, 48, 22, 10);
+    c.roundRect(-10, -16, 20, 16, 4);
     c.fillStyle(INK);
     c.fill();
     c.beginPath();
-    c.roundRect(-10, -1, 40, 16, 8);
-    c.fillStyle(skin);
+    c.roundRect(-7, -13, 14, 12, 3);
+    c.fillStyle(sockCol);
     c.fill();
-    for (int i = 0; i < 3; i++) inkLine(c, {22 + i * 4.5, 6}, {22 + i * 4.5, 13}, "rgba(120,82,70,0.5)", 1.6);
+  }
+
+  if (style == ShoeStyle::Barefoot) {
+    for (int pass = 0; pass < 2; pass++) {
+      double p = pass == 0 ? 3.5 : 0.0;
+      c.beginPath();
+      c.roundRect(-13 - p, -3 - p, 44 + p * 2, 21 + p * 2, 9 + p);
+      c.fillStyle(pass == 0 ? INK : skin);
+      c.fill();
+    }
+    for (int i = 0; i < 3; i++) inkLine(c, {20 + i * 4.5, 7}, {20 + i * 4.5, 14}, "rgba(110,72,62,0.5)", 1.5);
     c.restore();
     return;
   }
 
   if (style == ShoeStyle::Sandals) {
-    // Foot base
+    for (int pass = 0; pass < 2; pass++) {
+      double p = pass == 0 ? 3.5 : 0.0;
+      c.beginPath();
+      c.roundRect(-13 - p, -2 - p, 44 + p * 2, 18 + p * 2, 8 + p);
+      c.fillStyle(pass == 0 ? INK : skin);
+      c.fill();
+    }
     c.beginPath();
-    c.roundRect(-14, -2, 48, 19, 9);
+    c.roundRect(-15, 12, 50, 9, 3.5);
     c.fillStyle(INK);
     c.fill();
     c.beginPath();
-    c.roundRect(-10, 1, 40, 13, 7);
-    c.fillStyle(skin);
-    c.fill();
-    // Sole
-    c.beginPath();
-    c.roundRect(-16, 12, 54, 10, 4);
-    c.fillStyle(INK);
-    c.fill();
-    c.beginPath();
-    c.roundRect(-13, 14, 48, 6, 3);
+    c.roundRect(-12, 13.5, 44, 5.5, 2.5);
     c.fillStyle(soleCol);
     c.fill();
-    // Straps
-    inkLine(c, {-4, 0}, {-2, 14}, shoeCol, 6.5);
-    inkLine(c, {16, 1}, {20, 14}, shoeCol, 6.5);
+    inkLine(c, {-3, 0}, {-1, 13.5}, shoeCol, 5.5);
+    inkLine(c, {15, 1}, {18, 13.5}, shoeCol, 5.5);
     c.restore();
     return;
   }
 
-  // Sock cuff peeking above shoe
-  if (style == ShoeStyle::Sneakers || style == ShoeStyle::Loafers) {
-    c.beginPath();
-    c.roundRect(-11, -18, 22, 18, 4);
-    c.fillStyle(INK);
-    c.fill();
-    c.beginPath();
-    c.roundRect(-7.5, -15, 15, 14, 3);
-    c.fillStyle(sockCol);
-    c.fill();
-  }
-
   if (style == ShoeStyle::Boots) {
-    // Tall collar + lugged chunky sole
+    for (int pass = 0; pass < 2; pass++) {
+      double p = pass == 0 ? 3.8 : 0.0;
+      c.beginPath();
+      c.roundRect(-16 - p, -24 - p, 30 + p * 2, 38 + p * 2, 6 + p);
+      c.fillStyle(pass == 0 ? INK : shoeCol);
+      c.fill();
+      c.beginPath();
+      c.roundRect(-17 - p, -3 - p, 54 + p * 2, 22 + p * 2, 9 + p);
+      c.fillStyle(pass == 0 ? INK : shoeCol);
+      c.fill();
+    }
     c.beginPath();
-    c.roundRect(-18, -28, 34, 42, 6);
+    c.roundRect(-16, 13, 52, 9, 3.5);
     c.fillStyle(INK);
     c.fill();
     c.beginPath();
-    c.roundRect(-20, -4, 60, 28, 11);
-    c.fillStyle(INK);
-    c.fill();
-    // Upper leather
-    c.beginPath();
-    c.roundRect(-13, -24, 24, 34, 4);
-    c.fillStyle(shoeCol);
-    c.fill();
-    c.beginPath();
-    c.roundRect(-15, -1, 50, 20, 8);
-    c.fillStyle(shoeCol);
-    c.fill();
-    // Lugged sole
-    c.beginPath();
-    c.roundRect(-18, 15, 56, 12, 4);
-    c.fillStyle(INK);
-    c.fill();
-    c.beginPath();
-    c.roundRect(-14, 17, 48, 7, 3);
+    c.roundRect(-13, 14.5, 46, 5.5, 2.5);
     c.fillStyle(soleCol);
     c.fill();
-    // Eyelets / laces
-    for (int i = 0; i < 3; i++) inkLine(c, {4.0, -14.0 + i * 7.0}, {14.0, -14.0 + i * 7.0}, soleCol, 2.5);
+    for (int i = 0; i < 3; i++) inkLine(c, {3.0, -14.0 + i * 6.5}, {12.0, -14.0 + i * 6.5}, soleCol, 2.2);
     c.restore();
     return;
   }
 
   if (style == ShoeStyle::Loafers) {
+    for (int pass = 0; pass < 2; pass++) {
+      double p = pass == 0 ? 3.5 : 0.0;
+      c.beginPath();
+      c.roundRect(-16 - p, -3 - p, 52 + p * 2, 21 + p * 2, 9 + p);
+      c.fillStyle(pass == 0 ? INK : shoeCol);
+      c.fill();
+    }
     c.beginPath();
-    c.roundRect(-18, -4, 58, 24, 10);
-    c.fillStyle(INK);
-    c.fill();
-    c.beginPath();
-    c.roundRect(-14, 0, 50, 16, 8);
-    c.fillStyle(shoeCol);
-    c.fill();
-    // Low sole + heel notch
-    c.beginPath();
-    c.roundRect(-16, 14, 54, 8, 3);
+    c.roundRect(-14, 13, 48, 7, 3);
     c.fillStyle(soleCol);
     c.fill();
-    // Penny strap
-    inkLine(c, {8, 2}, {22, 2}, "#221c20", 4.2);
+    inkLine(c, {7, 2}, {20, 2}, INK, 3.2);
     c.restore();
     return;
   }
 
-  // Sneakers (default): chunky white sole, toe cap, diagonal stripe, laces
+  // Sneakers: unified 2-pass silhouette, flat white sole flush at y = +21 (no black circles below!)
+  for (int pass = 0; pass < 2; pass++) {
+    double p = pass == 0 ? 3.6 : 0.0;
+    c.beginPath();
+    c.roundRect(-16 - p, -6 - p, 54 + p * 2, 24 + p * 2, 10 + p);
+    c.fillStyle(pass == 0 ? INK : shoeCol);
+    c.fill();
+  }
   c.beginPath();
-  c.roundRect(-19, -8, 60, 31, 12);
+  c.roundRect(-16, 12, 54, 9, 3.5);
   c.fillStyle(INK);
   c.fill();
   c.beginPath();
-  c.roundRect(-14, -4, 50, 20, 9);
-  c.fillStyle(shoeCol);
-  c.fill();
-  // White rubber sole
-  c.beginPath();
-  c.roundRect(-17, 13, 56, 10, 4);
-  c.fillStyle(INK);
-  c.fill();
-  c.beginPath();
-  c.roundRect(-14, 15, 50, 6, 3);
+  c.roundRect(-13, 13.5, 48, 5.5, 2.5);
   c.fillStyle(soleCol);
   c.fill();
-  // Toe cap & racing stripe
-  filledEllipse(c, 31, 11, 9, 7, 0, soleCol);
-  inkLine(c, {4, 12}, {16, 2}, soleCol, 4.0);
-  inkLine(c, {8, -2}, {18, 2}, soleCol, 2.2);
-  inkLine(c, {13, 1}, {22, 5}, soleCol, 2.2);
+  filledEllipse(c, 28, 10, 8, 5.5, 0, soleCol);
+  inkLine(c, {4, 11}, {15, 2}, soleCol, 3.4);
+  inkLine(c, {8, -1}, {16, 2.5}, soleCol, 2.0);
+  inkLine(c, {12, 1.5}, {20, 5}, soleCol, 2.0);
   c.restore();
 }
 
-// ================================================================== torso & shoulders
+// ================================================================== torso & rounded bean silhouette (4-level ink hierarchy)
 void drawTorsoAndShoulders(Canvas& c, const RigSpec& s, double neckY, double hipY, double yaw) {
   const double shW = s.shoulderW;
   const double wW = s.waistW;
   const double hW = s.hipW;
-  const double shift = clamp(yaw, -1, 1) * 26.0;
+  const double H = hipY - neckY;
+  const double shift = clamp(yaw, -1, 1) * 32.0;
 
-  // Shoulder cap geometry varies by ShoulderStyle
-  double capLift = s.shoulder == ShoulderStyle::Padded ? -12.0 : s.shoulder == ShoulderStyle::Square ? -6.0 : s.shoulder == ShoulderStyle::Sloped ? 10.0 : 0.0;
-  double capOut = s.shoulder == ShoulderStyle::Padded ? 12.0 : s.shoulder == ShoulderStyle::Square ? 8.0 : 0.0;
+  double capLift = s.shoulder == ShoulderStyle::Padded ? -10.0 : s.shoulder == ShoulderStyle::Square ? -4.0 : s.shoulder == ShoulderStyle::Sloped ? 9.0 : 2.0;
+  double capOut = s.shoulder == ShoulderStyle::Padded ? 10.0 : s.shoulder == ShoulderStyle::Square ? 6.0 : 0.0;
 
+  // Rounded bean/bell silhouette matching engine/src/kit/people_draw.cpp::bodyPath
   auto torsoPath = [&]() {
     c.beginPath();
-    c.moveTo(-shW - capOut, neckY + 12 + capLift);
-    c.quadraticCurveTo(0, neckY - 12, shW + capOut, neckY + 12 + capLift);
-    c.lineTo(wW, (neckY + hipY) * 0.56);
-    c.lineTo(hW, hipY + 14);
-    c.quadraticCurveTo(0, hipY + 26, -hW, hipY + 14);
-    c.lineTo(-wW, (neckY + hipY) * 0.56);
+    c.moveTo(-shW * 0.55, neckY - 8);
+    c.quadraticCurveTo(0, neckY - 12, shW * 0.55, neckY - 8);
+    c.quadraticCurveTo(shW + capOut, neckY + 6 + capLift, shW + capOut * 0.5, neckY + H * 0.16);
+    c.bezierCurveTo(wW + 4, neckY + H * 0.48, hW + 4, neckY + H * 0.80, hW * 0.88, hipY + 8);
+    c.quadraticCurveTo(0, hipY + 24, -hW * 0.88, hipY + 8);
+    c.bezierCurveTo(-hW - 4, neckY + H * 0.80, -wW - 4, neckY + H * 0.48, -shW - capOut * 0.5, neckY + H * 0.16);
+    c.quadraticCurveTo(-shW - capOut, neckY + 6 + capLift, -shW * 0.55, neckY - 8);
     c.closePath();
   };
 
-  // Cut-out ink backing dragged slightly to shade side
+  // Level 1: Thick cut-out ink silhouette dragged toward shade side
   c.save();
-  c.translate(5.5, 6.5);
+  c.translate(4.5, 5.5);
   torsoPath();
   c.fillStyle(INK);
   c.fill();
   c.restore();
 
-  // Outer ink border
   torsoPath();
   c.strokeStyle(INK);
-  c.lineWidth(12.0);
+  c.lineWidth(9.5);
   c.lineJoin("round");
   c.stroke();
   c.fillStyle(s.topCol);
   c.fill();
 
-  // Clipped interior outfit details
   c.save();
   torsoPath();
   c.clip();
 
-  // Cool blue shade band on the right edge (house style)
+  // Soft shade band + subtle chin shadow under neck
   Gradient g = c.createLinearGradient(-hW, 0, hW + 10, 0);
-  g.addColorStop(0.0, "rgba(255,248,230,0.16)")
+  g.addColorStop(0.0, "rgba(255,248,230,0.18)")
       .addColorStop(0.55, "rgba(255,248,230,0)")
-      .addColorStop(0.75, "rgba(42,56,102,0.28)")
-      .addColorStop(1.0, "rgba(28,38,74,0.48)");
+      .addColorStop(0.75, "rgba(42,56,102,0.24)")
+      .addColorStop(1.0, "rgba(28,38,74,0.44)");
   c.fillStyle(Paint(g));
-  c.fillRect(-hW - 30, neckY - 30, (hW + 30) * 2, hipY - neckY + 80);
+  c.fillRect(-hW - 30, neckY - 30, (hW + 30) * 2, H + 80);
 
-  // Waistband / hem
-  if (s.upper == UpperStyle::Jacket || s.upper == UpperStyle::Hoodie || s.upper == UpperStyle::Cardigan) {
-    c.fillStyle(s.topShade);
-    c.fillRect(-hW - 20, hipY - 12, (hW + 20) * 2, 42);
-    inkLine(c, {-hW - 10, hipY - 12}, {hW + 10, hipY - 12}, INK, 3.0);
+  Gradient chin = c.createLinearGradient(0, neckY - 10, 0, neckY + H * 0.25);
+  chin.addColorStop(0.0, "rgba(38,48,88,0.35)").addColorStop(1.0, "rgba(38,48,88,0)");
+  c.fillStyle(Paint(chin));
+  c.fillRect(-hW - 20, neckY - 10, (hW + 20) * 2, H * 0.28);
+
+  // Subtle fabric weave flecks (matching people_cast.cpp)
+  rng wr(17);
+  for (int i = 0; i < 40; i++) {
+    double fx = (wr() - 0.5) * hW * 1.9;
+    double fy = neckY + wr() * H;
+    inkLine(c, {fx, fy}, {fx + 3.0, fy - 0.5}, i % 2 ? "rgba(255,255,255,0.14)" : "rgba(16,32,48,0.16)", 1.3);
   }
 
+  // Lower ribbing / hem band
+  if (s.upper == UpperStyle::Jacket || s.upper == UpperStyle::Hoodie || s.upper == UpperStyle::Cardigan) {
+    c.fillStyle(s.topShade);
+    c.fillRect(-hW - 20, hipY - 8, (hW + 20) * 2, 36);
+    inkLine(c, {-hW, hipY - 8}, {hW, hipY - 8}, "rgba(20,24,36,0.45)", 2.2);
+  }
+
+  // Level 2 & 3: Outfit details with thin/medium ink hierarchy
   switch (s.upper) {
     case UpperStyle::Jacket: {
-      // Open tee triangle + zipper + collar flaps
+      // Open tee triangle + sculpted collar flaps + dashed zip + orange pull
       c.beginPath();
-      c.moveTo(shift - 22, neckY - 16);
-      c.lineTo(shift + 22, neckY - 16);
-      c.lineTo(shift, neckY + 56);
+      c.moveTo(shift - 22, neckY - 14);
+      c.lineTo(shift + 22, neckY - 14);
+      c.lineTo(shift, neckY + 52);
       c.closePath();
       c.fillStyle(s.topAccent);
       c.fill();
-      inkLine(c, {shift, neckY + 54}, {shift, hipY + 20}, INK, 5.0);
-      inkLine(c, {shift + 5, neckY + 62}, {shift + 5, neckY + 76}, s.trimCol, 4.2);
-      // Raglan shoulder seams
-      inkLine(c, {shift - 26, neckY + 4}, {-shW, neckY + 58}, s.topShade, 2.6);
-      inkLine(c, {shift + 26, neckY + 4}, {shW, neckY + 58}, s.topShade, 2.6);
+      c.strokeStyle(INK);
+      c.lineWidth(2.4);
+      c.stroke();
+
+      // Collar flaps
+      for (double sx : {-1.0, 1.0}) {
+        c.beginPath();
+        c.moveTo(shift + sx * 22, neckY - 14);
+        c.lineTo(shift + sx * 36, neckY + 12);
+        c.lineTo(shift + sx * 22, neckY + 40);
+        c.lineTo(shift + sx * 3, neckY + 52);
+        c.closePath();
+        c.fillStyle(s.topCol);
+        c.fill();
+        c.strokeStyle(INK);
+        c.lineWidth(2.6);
+        c.stroke();
+      }
+      // Raglan seams (thin)
+      inkLine(c, {shift - 26, neckY + 6}, {-shW + 2, neckY + 60}, "rgba(12,60,64,0.65)", 2.0);
+      inkLine(c, {shift + 26, neckY + 6}, {shW - 2, neckY + 60}, "rgba(12,60,64,0.65)", 2.0);
+      // Zipper + orange pull
+      inkLine(c, {shift, neckY + 52}, {shift, hipY + 22}, s.topShade, 3.8);
+      c.setLineDash({2.5, 2.5});
+      inkLine(c, {shift, neckY + 54}, {shift, hipY + 22}, "#dfe4e6", 2.0);
+      c.setLineDash({});
+      inkLine(c, {shift - 1, neckY + 58}, {shift - 1, neckY + 70}, s.trimCol, 3.0);
       // Chest pocket
-      inkLine(c, {shift + 20, neckY + 64}, {shift + 42, neckY + 60}, INK, 3.4);
+      inkLine(c, {shift + 18, neckY + 64}, {shift + 38, neckY + 60}, s.topShade, 3.2);
       break;
     }
     case UpperStyle::Hoodie: {
-      // Kangaroo pocket + drawstrings
       c.beginPath();
-      c.roundRect(shift - 34, hipY - 58, 68, 38, 8);
+      c.roundRect(shift - 32, hipY - 54, 64, 34, 8);
       c.fillStyle(s.topShade);
       c.fill();
       c.strokeStyle(INK);
-      c.lineWidth(3.0);
+      c.lineWidth(2.2);
       c.stroke();
-      inkLine(c, {shift - 12, neckY + 8}, {shift - 14, neckY + 52}, s.topAccent, 4.0);
-      inkLine(c, {shift + 12, neckY + 8}, {shift + 14, neckY + 52}, s.topAccent, 4.0);
+      inkLine(c, {shift - 10, neckY + 6}, {shift - 12, neckY + 48}, s.topAccent, 3.4);
+      inkLine(c, {shift + 10, neckY + 6}, {shift + 12, neckY + 48}, s.topAccent, 3.4);
       break;
     }
     case UpperStyle::Striped: {
-      for (double y = neckY + 32; y < hipY + 8; y += 26) {
+      for (double y = neckY + 28; y < hipY + 6; y += 24) {
         c.fillStyle(s.topShade);
-        c.fillRect(-hW - 20, y, (hW + 20) * 2, 11);
+        c.fillRect(-hW - 20, y, (hW + 20) * 2, 10);
       }
       break;
     }
     case UpperStyle::Coat: {
-      inkLine(c, {shift + 6, neckY + 22}, {shift + 8, hipY + 26}, INK, 3.5);
+      inkLine(c, {shift + 6, neckY + 20}, {shift + 8, hipY + 24}, s.topShade, 2.8);
       for (int i = 0; i < 3; i++) {
-        filledCircle(c, shift - 12, neckY + 62 + i * 32, 4.5, s.trimCol, INK, 2.0);
-        filledCircle(c, shift + 18, neckY + 62 + i * 32, 4.5, s.trimCol, INK, 2.0);
+        filledCircle(c, shift - 12, neckY + 60 + i * 30, 4.0, s.trimCol, INK, 1.8);
+        filledCircle(c, shift + 16, neckY + 60 + i * 30, 4.0, s.trimCol, INK, 1.8);
       }
       break;
     }
     case UpperStyle::Polo: {
       c.beginPath();
-      c.roundRect(shift - 10, neckY + 2, 20, 44, 4);
+      c.roundRect(shift - 9, neckY + 2, 18, 42, 4);
       c.fillStyle(s.topAccent);
       c.fill();
-      filledCircle(c, shift, neckY + 18, 3.5, INK);
-      filledCircle(c, shift, neckY + 34, 3.5, INK);
+      filledCircle(c, shift, neckY + 18, 2.8, INK);
+      filledCircle(c, shift, neckY + 32, 2.8, INK);
       break;
     }
     case UpperStyle::Cardigan: {
       c.beginPath();
-      c.moveTo(shift - 24, neckY - 12);
-      c.lineTo(shift + 24, neckY - 12);
-      c.lineTo(shift, neckY + 82);
+      c.moveTo(shift - 22, neckY - 10);
+      c.lineTo(shift + 22, neckY - 10);
+      c.lineTo(shift, neckY + 78);
       c.closePath();
       c.fillStyle(s.topAccent);
       c.fill();
-      for (int i = 0; i < 3; i++) filledCircle(c, shift, neckY + 96 + i * 24, 4.8, s.trimCol, INK, 2.0);
+      c.strokeStyle(INK);
+      c.lineWidth(2.2);
+      c.stroke();
+      for (int i = 0; i < 3; i++) filledCircle(c, shift, neckY + 94 + i * 22, 4.0, s.trimCol, INK, 1.8);
       break;
     }
     case UpperStyle::Tee:
     default: {
-      // Crisp collar arc
       c.beginPath();
-      c.arc(shift, neckY + 2, 26, 0.15, PI - 0.15);
+      c.arc(shift, neckY + 2, 24, 0.15, PI - 0.15);
       c.strokeStyle(s.topAccent);
-      c.lineWidth(7.0);
+      c.lineWidth(5.5);
       c.stroke();
       break;
     }
   }
   c.restore();
 
-  // Shoulder cap pads / seam accents drawn on top
   if (s.shoulder == ShoulderStyle::Padded) {
     for (double sx : {-1.0, 1.0}) {
-      filledEllipse(c, sx * (shW + 2), neckY + 14, 18, 12, sx * 0.25, s.topShade, INK, 3.5);
+      filledEllipse(c, sx * (shW - 2), neckY + 14, 15, 10, sx * 0.25, s.topShade, INK, 2.6);
     }
   }
-
-  // Belt across waist/hip seam
-  c.fillStyle(s.beltCol);
-  c.fillRect(-hW + 2, hipY + 4, (hW - 2) * 2, 13);
-  c.strokeStyle(INK);
-  c.lineWidth(3.0);
-  c.strokeRect(-hW + 2, hipY + 4, (hW - 2) * 2, 13);
-  c.fillStyle("#e5be54");
-  c.fillRect(shift - 10, hipY + 3, 20, 15);
-  c.strokeRect(shift - 10, hipY + 3, 20, 15);
 }
 
-// ================================================================== head, hair & face
+// ================================================================== head, temple-wrapped hair & clean Ball eyes
 void drawHeadAndFace(Canvas& c, const RigSpec& s, vec2 headC, double yaw, double tilt,
                      const std::string& face, vec2 gaze, double blink, double browL, double browR,
                      const std::string& talk, double t, double sweat) {
@@ -616,21 +584,20 @@ void drawHeadAndFace(Canvas& c, const RigSpec& s, vec2 headC, double yaw, double
   c.translate(headC.x, headC.y);
   c.rotate(rad(tilt));
 
-  double rx = HEAD_R, ry = HEAD_R * 0.96;
-  if (s.headShape == HeadShape::Oval) { rx *= 0.92; ry *= 1.08; }
-  else if (s.headShape == HeadShape::Square) { rx *= 1.0; ry *= 0.98; }
-  else if (s.headShape == HeadShape::Pear) { rx *= 1.02; ry *= 1.0; }
+  double rx = HEAD_R, ry = HEAD_R * 0.97;
+  if (s.headShape == HeadShape::Oval) { rx *= 0.92; ry *= 1.07; }
+  else if (s.headShape == HeadShape::Pear) { rx *= 1.02; }
 
   auto headShapePath = [&]() {
     if (s.headShape == HeadShape::Square) {
       c.beginPath();
-      c.roundRect(-rx, -ry, rx * 2, ry * 2, 34);
+      c.roundRect(-rx, -ry, rx * 2, ry * 2, 36);
     } else if (s.headShape == HeadShape::Pear) {
       c.beginPath();
       c.moveTo(0, -ry);
-      c.bezierCurveTo(rx * 0.85, -ry, rx * 0.95, 0, rx * 1.08, ry * 0.45);
+      c.bezierCurveTo(rx * 0.85, -ry, rx * 0.95, 0, rx * 1.06, ry * 0.45);
       c.quadraticCurveTo(rx * 0.8, ry, 0, ry);
-      c.quadraticCurveTo(-rx * 0.8, ry, -rx * 1.08, ry * 0.45);
+      c.quadraticCurveTo(-rx * 0.8, ry, -rx * 1.06, ry * 0.45);
       c.bezierCurveTo(-rx * 0.95, 0, -rx * 0.85, -ry, 0, -ry);
       c.closePath();
     } else {
@@ -639,220 +606,279 @@ void drawHeadAndFace(Canvas& c, const RigSpec& s, vec2 headC, double yaw, double
     }
   };
 
-  // Back hair layer (ponytail / bob)
+  // Back hair layer (wraps behind ears/skull; Bob flares at sides, never like a chinstrap under the chin)
   if (s.hair == HairStyle::Bob) {
-    filledEllipse(c, -yaw * 10, 12, rx + 20, ry + 14, 0, INK);
-    filledEllipse(c, -yaw * 10, 12, rx + 12, ry + 6, 0, s.hairDark);
+    filledEllipse(c, -yaw * 10, -2, rx + 20, ry + 4, 0, INK);
+    filledEllipse(c, -yaw * 10, -2, rx + 13, ry - 3, 0, s.hairDark);
+    for (double sx : {-1.0, 1.0}) {
+      filledEllipse(c, sx * (rx - 4) - yaw * 8, 42, 26, 46, sx * -0.15, INK);
+      filledEllipse(c, sx * (rx - 4) - yaw * 8, 42, 20, 40, sx * -0.15, s.hairDark);
+    }
   } else if (s.hair == HairStyle::Ponytail) {
-    double px = -yaw * 20 + (yaw >= 0 ? -rx - 18 : rx + 18);
-    filledEllipse(c, px, -10, 32, 48, yaw >= 0 ? -0.35 : 0.35, INK);
-    filledEllipse(c, px, -10, 25, 40, yaw >= 0 ? -0.35 : 0.35, s.hairCol);
+    double px = -yaw * 20 + (yaw >= 0 ? -rx - 16 : rx + 16);
+    filledEllipse(c, px, -8, 28, 44, yaw >= 0 ? -0.35 : 0.35, INK);
+    filledEllipse(c, px, -8, 22, 37, yaw >= 0 ? -0.35 : 0.35, s.hairCol);
+  } else if (s.hair == HairStyle::Quiff || s.hair == HairStyle::Curls || s.hair == HairStyle::Spiky) {
+    // Wrap hair down the sides/temples to ear height so it hugs the head like cast.jpg (not a floating beret!)
+    filledEllipse(c, yaw * 6, -14, rx + 8, ry * 0.86, 0, INK);
+    filledEllipse(c, yaw * 6, -14, rx + 2, ry * 0.80, 0, s.hairCol);
   }
 
   // Ears
   for (double sx : {-1.0, 1.0}) {
-    filledEllipse(c, sx * (rx + 2), 6, 16, 20, 0, INK);
-    filledEllipse(c, sx * (rx + 2), 6, 10, 14, 0, s.skin);
+    filledEllipse(c, sx * (rx + 1), 8, 13, 17, 0, INK);
+    filledEllipse(c, sx * (rx + 1), 8, 8, 12, 0, s.skin);
   }
 
-  // Cut-out ink backing dragged toward shade side
+  // Cut-out thickness shadow + outer ink contour
   c.save();
-  c.translate(6.0, 7.0);
+  c.translate(5.0, 6.0);
   headShapePath();
   c.fillStyle(INK);
   c.fill();
   c.restore();
 
-  // Main head fill + outline
   headShapePath();
   c.strokeStyle(INK);
-  c.lineWidth(12.0);
+  c.lineWidth(9.5);
   c.stroke();
   c.fillStyle(s.skin);
   c.fill();
 
-  // Cool blue rim shade on right edge
+  // Soft cool blue shade at edge
   c.save();
   headShapePath();
   c.clip();
-  Gradient g = c.createRadialGradient(-34, -30, 56, -34, -30, 150);
+  Gradient g = c.createRadialGradient(-34, -30, 58, -34, -30, 148);
   g.addColorStop(0.0, "rgba(180,192,235,0)")
-      .addColorStop(0.65, "rgba(165,180,228,0.18)")
-      .addColorStop(1.0, "rgba(130,148,210,0.48)");
+      .addColorStop(0.66, "rgba(165,180,228,0.16)")
+      .addColorStop(1.0, "rgba(130,148,210,0.42)");
   c.fillStyle(Paint(g));
   c.fillRect(-rx - 20, -ry - 20, (rx + 20) * 2, (ry + 20) * 2);
+
+  // Sideburn / temple hair inside head clip so hair meets the forehead & ears naturally
+  if (s.hair == HairStyle::Quiff || s.hair == HairStyle::Spiky || s.hair == HairStyle::Curls) {
+    c.beginPath();
+    c.moveTo(-rx - 10, 14);
+    c.quadraticCurveTo(-rx + 14, -44, 0, -ry * 0.56);
+    c.quadraticCurveTo(rx - 14, -44, rx + 10, 14);
+    c.lineTo(rx + 14, -ry - 20);
+    c.lineTo(-rx - 14, -ry - 20);
+    c.closePath();
+    c.fillStyle(s.hairCol);
+    c.fill();
+    c.strokeStyle(INK);
+    c.lineWidth(4.5);
+    c.stroke();
+  } else if (s.hair == HairStyle::Buzz) {
+    filledEllipse(c, yaw * 8, -ry + 24, rx * 0.94, 34, 0, s.hairDark);
+  }
   c.restore();
 
-  // Front hair styles
+  // Top crest / fringe lock
   if (s.hair != HairStyle::Bald) {
     double fx = yaw * 14.0;
     if (s.hair == HairStyle::Quiff) {
-      filledEllipse(c, fx + 4, -ry + 12, rx * 0.98, 44, -0.08, INK);
-      filledEllipse(c, fx + 12, -ry - 8, 56, 36, -0.25, INK);
-      filledEllipse(c, fx + 4, -ry + 12, rx * 0.92, 37, -0.08, s.hairCol);
-      filledEllipse(c, fx + 12, -ry - 8, 49, 29, -0.25, s.hairCol);
-      filledEllipse(c, fx - 4, -ry - 14, 28, 12, -0.22, s.hairHi);
+      // Sculpted swooping quiff lock + strand lines (matching cast.jpg Max)
+      auto quiffPath = [&](double expand) {
+        c.beginPath();
+        c.moveTo(fx - 64 - expand, -ry + 28);
+        c.quadraticCurveTo(fx - 74 - expand, -ry - 26 - expand, fx - 6, -ry - 42 - expand);
+        c.quadraticCurveTo(fx + 62 + expand, -ry - 48 - expand, fx + 78 + expand, -ry - 14);
+        c.quadraticCurveTo(fx + 68 + expand, -ry + 18, fx + 44, -ry + 22);
+        c.quadraticCurveTo(fx + 2, -ry + 12, fx - 64 - expand, -ry + 28);
+        c.closePath();
+      };
+      quiffPath(6.0);
+      c.fillStyle(INK);
+      c.fill();
+      quiffPath(0.0);
+      c.fillStyle(s.hairCol);
+      c.fill();
+      filledEllipse(c, fx + 2, -ry - 18, 34, 10, -0.18, s.hairHi);
+      inkLine(c, {fx - 34, -ry + 6}, {fx + 38, -ry - 18}, INK, 3.0);
+      inkLine(c, {fx - 14, -ry + 14}, {fx + 50, -ry - 4}, INK, 2.6);
     } else if (s.hair == HairStyle::Spiky) {
       for (int i = -2; i <= 2; i++) {
         c.beginPath();
-        c.moveTo(fx + i * 28 - 22, -ry + 26);
-        c.lineTo(fx + i * 32, -ry - 28 - (i == 0 ? 14 : 0));
-        c.lineTo(fx + i * 28 + 22, -ry + 26);
+        c.moveTo(fx + i * 26 - 20, -ry + 24);
+        c.lineTo(fx + i * 30, -ry - 26 - (i == 0 ? 12 : 0));
+        c.lineTo(fx + i * 26 + 20, -ry + 24);
         c.closePath();
         c.strokeStyle(INK);
-        c.lineWidth(9);
+        c.lineWidth(7.5);
         c.stroke();
         c.fillStyle(s.hairCol);
         c.fill();
       }
     } else if (s.hair == HairStyle::Curls) {
       for (int i = -3; i <= 3; i++) {
-        double cx = fx + i * 26;
-        double cy = -ry + 16 + std::fabs(i) * 5;
-        filledCircle(c, cx, cy, 26, INK);
-        filledCircle(c, cx, cy, 20, s.hairCol);
+        double cx = fx + i * 24;
+        double cy = -ry + 12 + std::fabs(i) * 5;
+        filledCircle(c, cx, cy, 24, INK);
+        filledCircle(c, cx, cy, 18.5, s.hairCol);
       }
-    } else if (s.hair == HairStyle::Buzz) {
-      filledEllipse(c, fx, -ry + 22, rx * 0.92, 32, 0, s.hairDark);
-    } else {  // Bob / Ponytail fringe
+    } else if (s.hair == HairStyle::Bob || s.hair == HairStyle::Ponytail) {
       c.beginPath();
-      c.roundRect(-rx - 2, -ry - 8, rx * 2 + 4, 62, 26);
+      c.roundRect(-rx - 1, -ry - 6, rx * 2 + 2, 58, 26);
       c.fillStyle(INK);
       c.fill();
       c.beginPath();
-      c.roundRect(-rx + 5, -ry - 2, rx * 2 - 10, 50, 22);
+      c.roundRect(-rx + 5, -ry, rx * 2 - 10, 48, 22);
       c.fillStyle(s.hairCol);
       c.fill();
     }
   }
 
-  // Facial features shifted by head yaw
+  // Facial features
   const double shiftX = yaw * 34.0;
   const double ex = 32.0;
-  const double ey = 4.0;
+  const double ey = 6.0;
 
-  // Blush cheeks
-  filledEllipse(c, shiftX - 46, ey + 24, 15, 8, 0, "rgba(242,148,136,0.45)");
-  filledEllipse(c, shiftX + 46, ey + 24, 15, 8, 0, "rgba(242,148,136,0.45)");
+  // Subtle warm cheeks
+  filledEllipse(c, shiftX - 46, ey + 24, 13, 7, 0, "rgba(242,148,136,0.34)");
+  filledEllipse(c, shiftX + 46, ey + 24, 13, 7, 0, "rgba(242,148,136,0.34)");
 
-  // Eyes
-  const bool wide = (face == "shock" || face == "panic" || face == "spot");
-  const bool squint = (face == "smug" || face == "suspicious" || face == "wince");
+  // Eyes matching engine Ball style (dark oval + upper lid + white glint, zero bullseye circles!)
+  const bool shock = (face == "shock" || face == "panic" || face == "spot");
+  const bool happyArc = (face == "happy" || face == "laugh");
   for (int i = 0; i < 2; i++) {
     double sgn = i == 0 ? -1.0 : 1.0;
-    double cx = shiftX + sgn * ex;
+    double cx = shiftX + sgn * ex + clamp(gaze.x, -1, 1) * 4.5;
+    double cy = ey + clamp(gaze.y, -1, 1) * 3.5;
     bool closed = (blink > 0.5) || (face == "wink" && i == 1);
     if (closed) {
-      inkLine(c, {cx - 13, ey}, {cx + 13, ey + 2}, INK, 5.2);
-    } else if (squint && face == "wince") {
-      inkLine(c, {cx - 11, ey - 5}, {cx + 8, ey + 1}, INK, 4.8);
-      inkLine(c, {cx + 8, ey + 1}, {cx - 11, ey + 7}, INK, 4.8);
+      inkLine(c, {cx - 12, cy + 2}, {cx + 12, cy + 3}, INK, 4.6);
+    } else if (happyArc) {
+      c.beginPath();
+      c.arc(cx, cy + 6, 12, PI + 0.25, 2 * PI - 0.25);
+      c.strokeStyle(INK);
+      c.lineWidth(4.8);
+      c.lineCap("round");
+      c.stroke();
+    } else if (face == "wince") {
+      inkLine(c, {cx - 10, cy - 4}, {cx + 7, cy + 1}, INK, 4.4);
+      inkLine(c, {cx + 7, cy + 1}, {cx - 10, cy + 6}, INK, 4.4);
+    } else if (shock) {
+      filledEllipse(c, cx, cy, 12.0, 15.5, 0, "#ffffff", INK, 3.4);
+      filledCircle(c, cx, cy, 4.2, EYE_DARK);
+      filledCircle(c, cx - 1.5, cy - 1.5, 1.8, "#ffffff");
     } else {
-      double ery = wide ? 17.0 : squint ? 8.5 : 13.5;
-      filledEllipse(c, cx, ey, 12.5, ery, 0, "#ffffff", INK, 4.0);
-      double px = cx + clamp(gaze.x, -1, 1) * 5.0;
-      double py = ey + clamp(gaze.y, -1, 1) * 4.5;
-      filledCircle(c, px, py, wide ? 4.8 : 5.6, INK);
-      filledCircle(c, px - 2.0, py - 2.0, 2.0, "#ffffff");
+      // Classic house-style dark oval Ball + curved upper eyelid + tiny white glint
+      double ryBall = (face == "smug" || face == "suspicious") ? 8.5 : 11.5;
+      filledEllipse(c, cx, cy + 2, 8.2, ryBall, 0, EYE_DARK);
+      filledCircle(c, cx - 2.6, cy - 2.2, 2.8, "#ffffff");
+      // Upper lid arc
+      c.beginPath();
+      c.arc(cx, cy + 1, 12.5, PI + 0.35, 2 * PI - 0.35);
+      c.strokeStyle(INK);
+      c.lineWidth(4.2);
+      c.lineCap("round");
+      c.stroke();
     }
   }
 
   // Brows
   double bl = browL, br = browR;
-  if (face == "shock" || face == "panic") { bl += 12; br += 12; }
-  else if (face == "suspicious") { br += 14; bl -= 6; }
-  else if (face == "angry") { bl -= 6; br -= 6; }
-  inkLine(c, {shiftX - ex - 16, ey - 24 - bl}, {shiftX - ex + 14, ey - 26 - bl + (face == "angry" ? 9 : 0)}, INK, 6.2);
-  inkLine(c, {shiftX + ex - 14, ey - 26 - br + (face == "angry" ? 9 : 0)}, {shiftX + ex + 16, ey - 24 - br}, INK, 6.2);
+  if (shock) { bl += 10; br += 10; }
+  else if (face == "suspicious") { br += 12; bl -= 5; }
+  else if (face == "angry") { bl -= 5; br -= 5; }
+  inkLine(c, {shiftX - ex - 14, ey - 22 - bl}, {shiftX - ex + 12, ey - 24 - bl + (face == "angry" ? 8 : 0)}, INK, 5.6);
+  inkLine(c, {shiftX + ex - 12, ey - 24 - br + (face == "angry" ? 8 : 0)}, {shiftX + ex + 14, ey - 22 - br}, INK, 5.6);
 
-  // Eyewear
+  // Thin crisp eyewear matching cast.jpg
   if (s.eyewear == Eyewear::RoundGlasses) {
-    for (double sx : {-1.0, 1.0}) filledCircle(c, shiftX + sx * ex, ey, 22, "rgba(255,255,255,0.12)", s.eyewearCol, 4.6);
-    inkLine(c, {shiftX - 10, ey}, {shiftX + 10, ey}, s.eyewearCol, 4.0);
+    for (double sx : {-1.0, 1.0}) {
+      c.beginPath();
+      c.arc(shiftX + sx * ex, ey + 2, 21.0, 0, 2 * PI);
+      c.fillStyle("rgba(228,238,242,0.16)");
+      c.fill();
+      c.strokeStyle("#504446");
+      c.lineWidth(3.4);
+      c.stroke();
+    }
+    inkLine(c, {shiftX - 11, ey + 1}, {shiftX + 11, ey + 1}, "#504446", 3.2);
   } else if (s.eyewear == Eyewear::SquareGlasses) {
     for (double sx : {-1.0, 1.0}) {
       c.beginPath();
-      c.roundRect(shiftX + sx * ex - 22, ey - 16, 44, 32, 6);
-      c.strokeStyle(s.eyewearCol);
-      c.lineWidth(4.8);
+      c.roundRect(shiftX + sx * ex - 21, ey - 14, 42, 30, 6);
+      c.strokeStyle("#504446");
+      c.lineWidth(3.6);
       c.stroke();
     }
-    inkLine(c, {shiftX - 10, ey - 2}, {shiftX + 10, ey - 2}, s.eyewearCol, 4.0);
+    inkLine(c, {shiftX - 11, ey}, {shiftX + 11, ey}, "#504446", 3.2);
   } else if (s.eyewear == Eyewear::Shades) {
     for (double sx : {-1.0, 1.0}) {
       c.beginPath();
-      c.roundRect(shiftX + sx * ex - 25, ey - 15, 50, 30, 8);
+      c.roundRect(shiftX + sx * ex - 24, ey - 14, 48, 28, 8);
       c.fillStyle("#1a1e2a");
       c.fill();
       c.strokeStyle(INK);
-      c.lineWidth(4.0);
+      c.lineWidth(3.6);
       c.stroke();
-      inkLine(c, {shiftX + sx * ex - 14, ey - 6}, {shiftX + sx * ex - 2, ey + 6}, "rgba(255,255,255,0.45)", 3.2);
+      inkLine(c, {shiftX + sx * ex - 13, ey - 6}, {shiftX + sx * ex - 2, ey + 5}, "rgba(255,255,255,0.42)", 2.8);
     }
-    inkLine(c, {shiftX - 8, ey - 6}, {shiftX + 8, ey - 6}, INK, 4.5);
+    inkLine(c, {shiftX - 8, ey - 5}, {shiftX + 8, ey - 5}, INK, 4.0);
   }
 
   // Facial hair
   if (s.facialHair == FacialHair::Moustache) {
-    filledEllipse(c, shiftX - 16, ey + 34, 20, 8, -0.25, s.hairCol, INK, 3.0);
-    filledEllipse(c, shiftX + 16, ey + 34, 20, 8, 0.25, s.hairCol, INK, 3.0);
+    filledEllipse(c, shiftX - 15, ey + 32, 18, 7.5, -0.25, s.hairCol, INK, 2.8);
+    filledEllipse(c, shiftX + 15, ey + 32, 18, 7.5, 0.25, s.hairCol, INK, 2.8);
   } else if (s.facialHair == FacialHair::Beard) {
     c.beginPath();
-    c.arc(shiftX, ey + 28, 48, 0.1, PI - 0.1);
+    c.arc(shiftX, ey + 26, 46, 0.1, PI - 0.1);
     c.fillStyle(s.hairCol);
+    c.fill();
+    c.strokeStyle(INK);
+    c.lineWidth(3.6);
+    c.stroke();
+  }
+
+  // Mouth
+  double my = ey + 42.0;
+  double talkOpen = (!talk.empty() && talk != "off") ? (0.4 + 0.6 * std::fabs(std::sin(t * 15.0))) : 0.0;
+  if (talkOpen > 0.45 || shock) {
+    filledEllipse(c, shiftX, my, shock ? 16.0 : 19.0, shock ? 18.0 : 10.0 + talkOpen * 9.0, 0, "#5e1e26", INK, 3.8);
+  } else if (face == "grin" || face == "happy") {
+    c.beginPath();
+    c.arc(shiftX, my - 7, 20, 0.2, PI - 0.2);
+    c.fillStyle("#ffffff");
     c.fill();
     c.strokeStyle(INK);
     c.lineWidth(4.0);
     c.stroke();
-  }
-
-  // Mouth (modulated by talk cadence)
-  double my = ey + 44.0;
-  double talkOpen = (!talk.empty() && talk != "off") ? (0.4 + 0.6 * std::fabs(std::sin(t * 15.0))) : 0.0;
-  if (talkOpen > 0.45 || face == "shock" || face == "panic") {
-    double mw = face == "shock" ? 18.0 : 22.0;
-    double mh = face == "shock" ? 20.0 : 12.0 + talkOpen * 10.0;
-    filledEllipse(c, shiftX, my, mw, mh, 0, "#5e1e26", INK, 4.2);
-  } else if (face == "grin" || face == "happy") {
-    c.beginPath();
-    c.arc(shiftX, my - 8, 22, 0.2, PI - 0.2);
-    c.fillStyle("#ffffff");
-    c.fill();
-    c.strokeStyle(INK);
-    c.lineWidth(4.5);
-    c.stroke();
   } else if (face == "smug" || face == "wink" || face == "content") {
     c.beginPath();
-    c.moveTo(shiftX - 18, my - 2);
-    c.quadraticCurveTo(shiftX + 2, my + 12, shiftX + 22, my - 8);
+    c.moveTo(shiftX - 16, my - 2);
+    c.quadraticCurveTo(shiftX + 1, my + 11, shiftX + 19, my - 7);
     c.strokeStyle(INK);
-    c.lineWidth(5.0);
+    c.lineWidth(4.4);
     c.lineCap("round");
     c.stroke();
   } else if (face == "nervous" || face == "sad" || face == "wince") {
     c.beginPath();
-    c.moveTo(shiftX - 18, my + 6);
-    c.quadraticCurveTo(shiftX, my - 10, shiftX + 18, my + 6);
+    c.moveTo(shiftX - 16, my + 5);
+    c.quadraticCurveTo(shiftX, my - 8, shiftX + 16, my + 5);
     c.strokeStyle(INK);
-    c.lineWidth(4.8);
+    c.lineWidth(4.2);
     c.lineCap("round");
     c.stroke();
   } else {
-    inkLine(c, {shiftX - 16, my}, {shiftX + 16, my}, INK, 4.8);
+    inkLine(c, {shiftX - 14, my}, {shiftX + 14, my}, INK, 4.2);
   }
 
-  // Sweat drop
   if (sweat > 0.1) {
     double sy = -24 + std::fmod(t * 28.0, 26.0);
-    filledEllipse(c, rx - 18, sy, 8 * sweat, 13 * sweat, 0.18, "#8fd6ff", INK, 2.8);
+    filledEllipse(c, rx - 18, sy, 7.5 * sweat, 12.0 * sweat, 0.18, "#8fd6ff", INK, 2.5);
   }
 
   c.restore();
 }
 
-// ================================================================== presets
 }  // namespace
 
+// ================================================================== presets
 RigSpec presetMaxRig() {
   RigSpec r;
   r.name = "max_rig";
@@ -861,6 +887,8 @@ RigSpec presetMaxRig() {
   r.upper = UpperStyle::Jacket;
   r.shoulder = ShoulderStyle::Rounded;
   r.sleeve = SleeveStyle::Long;
+  r.topCol = "#168c8a";
+  r.topShade = "#0c5458";
   r.handStyle = HandStyle::Cartoon4;
   r.lower = LowerStyle::Pants;
   r.lowerCol = "#2e3550";
@@ -900,13 +928,13 @@ RigSpec presetGusRig() {
   RigSpec r;
   r.name = "gus_rig";
   r.scale = 0.94;
-  r.shoulderW = 70.0;
-  r.waistW = 76.0;
-  r.hipW = 78.0;
+  r.shoulderW = 68.0;
+  r.waistW = 74.0;
+  r.hipW = 76.0;
   r.headShape = HeadShape::Pear;
   r.hair = HairStyle::Buzz;
-  r.hairCol = "#dcd8de";
-  r.hairDark = "#a49dab";
+  r.hairCol = "#c8c5d0";
+  r.hairDark = "#9893a3";
   r.facialHair = FacialHair::Moustache;
   r.upper = UpperStyle::Cardigan;
   r.shoulder = ShoulderStyle::Padded;
@@ -947,9 +975,9 @@ RigSpec presetLeoRig() {
 RigSpec presetBuilderRig() {
   RigSpec r;
   r.name = "builder_rig";
-  r.shoulderW = 72.0;
-  r.waistW = 62.0;
-  r.hipW = 68.0;
+  r.shoulderW = 70.0;
+  r.waistW = 60.0;
+  r.hipW = 66.0;
   r.headShape = HeadShape::Square;
   r.hair = HairStyle::Spiky;
   r.hairCol = "#2e2420";
@@ -1001,11 +1029,11 @@ struct ModularActor::Impl {
     pivot->add(card);
 
     if (opt.groundShadow) {
-      auto smat = surf("#2a3552", {.rough = 1.0, .ink = 0.0, .opacity = 0.34, .blend = Blend::Alpha, .depthWrite = false});
-      shadow = mesh(circleGeo(0.32, 24), smat, {0, 0.004, 0}, quat::axis({1, 0, 0}, -PI / 2));
+      auto smat = surf("#2a3552", {.rough = 1.0, .ink = 0.0, .opacity = 0.30, .blend = Blend::Alpha, .depthWrite = false});
+      shadow = mesh(circleGeo(0.28, 24), smat, {0, 0.002, 0}, quat::axis({1, 0, 0}, -PI / 2));
       shadow->cast = false;
       shadow->receive = false;
-      shadow->scl = {1.15, 0.62, 1.0};
+      shadow->scl = {1.05, 0.55, 1.0};
       pivot->add(shadow);
     }
   }
@@ -1015,20 +1043,17 @@ struct ModularActor::Impl {
     c.clear();
     c.save();
 
-    // Scale figure coordinates into the 768x1024 card (ground at y = 955 px)
     const double pxPerUnit = (cardH / opt.texH) > 0 ? (opt.texH * FIG_UNIT / cardH) * spec.scale : 1.0;
     const double cx = opt.texW * 0.5;
-    const double footY = opt.texH * (1.0 - 0.14 / cardH);  // exact ground line y = 0 in world
+    const double footY = opt.texH * (1.0 - 0.14 / cardH);
 
-    // Evaluate keys at time t
     std::string face = "content", talk;
     vec2 gaze{0, 0};
     double yaw = 0, lean = 0, tilt = 0, pop = 0, squat = 0, browL = 0, browR = 0, sweat = 0;
     HandPose hPoseL = spec.defaultHandL, hPoseR = spec.defaultHandR;
     std::optional<vec2> hTargetL, hTargetR;
     vec3 at = opt.at;
-    double walkPhase = 0, walkAmt = 0;
-    double blink = 0;
+    double walkPhase = 0, walkAmt = 0, blink = 0;
 
     for (const auto& k : keys) {
       if (t < k.t) break;
@@ -1062,119 +1087,108 @@ struct ModularActor::Impl {
       if (d >= 0 && d < 0.11) blink = 1.0;
     }
 
-    // Subtle idle breathing
-    double breath = std::sin(t * 2.8) * 2.6;
+    double breath = std::sin(t * 2.8) * 2.2;
     c.translate(cx, footY);
     c.scale(pxPerUnit, pxPerUnit);
 
     const double ankleY = -22.0;
     const double hipY = ankleY - spec.legLen * (1.0 - 0.18 * squat);
-    const double neckY = hipY - spec.torsoH + breath - pop * 18.0;
-    const vec2 headC{std::sin(rad(lean)) * 18.0, neckY - HEAD_R * 0.96};
+    const double neckY = hipY - spec.torsoH + breath - pop * 16.0;
+    const vec2 headC{std::sin(rad(lean)) * 16.0, neckY - HEAD_R * 0.94};
 
-    // -------------------------------------------------------------- lower body & legs
-    const double hipOffX = spec.hipW * 0.48;
-    const double strideX = walkAmt * std::sin(walkPhase) * 48.0;
-    const double liftL = walkAmt * std::max(0.0, std::cos(walkPhase)) * 22.0;
-    const double liftR = walkAmt * std::max(0.0, -std::cos(walkPhase)) * 22.0;
+    // -------------------------------------------------------------- continuous 2-pass legs (no knee joint rings, no ankle nubs)
+    const double hipOffX = spec.hipW * 0.42;
+    const double strideX = walkAmt * std::sin(walkPhase) * 44.0;
+    const double liftL = walkAmt * std::max(0.0, std::cos(walkPhase)) * 20.0;
+    const double liftR = walkAmt * std::max(0.0, -std::cos(walkPhase)) * 20.0;
 
-    // Slight outward stance so feet never cross or touch
-    vec2 hipL{-hipOffX, hipY + 10}, hipR{hipOffX, hipY + 10};
-    vec2 ankL{-hipOffX - 10 + strideX, ankleY - liftL};
-    vec2 ankR{hipOffX + 10 - strideX, ankleY - liftR};
+    vec2 hipL{-hipOffX, hipY + 4}, hipR{hipOffX, hipY + 4};
+    vec2 ankL{-hipOffX - 4 + strideX, ankleY - liftL};
+    vec2 ankR{hipOffX + 4 - strideX, ankleY - liftR};
+    // Leg curve terminates inside shoe collar (y - 10) so zero dark nubs poke beneath the sole
+    vec2 legEndL = ankL + vec2{0, -10};
+    vec2 legEndR = ankR + vec2{0, -10};
 
-    double segL = std::max(spec.legLen * 0.502, length(ankL - hipL) * 0.502);
-    double segR = std::max(spec.legLen * 0.502, length(ankR - hipR) * 0.502);
-    // In canvas y-down space, hip->ankle is ~+PI/2: +1 bends LEFT (outward for legL), -1 bends RIGHT (outward for legR)
-    vec2 kneeL = solveIK(hipL, ankL, segL, segL, 1);
-    vec2 kneeR = solveIK(hipR, ankR, segR, segR, -1);
-
-    auto drawLeg = [&](vec2 hip, vec2 knee, vec2 ank, double facingSign) {
+    auto drawLeg = [&](vec2 hip, vec2 legEnd, vec2 ank, double sideSign, double walkSw) {
+      auto legPts = sampleLegCurve(hip, legEnd, sideSign, squat, walkSw, 12);
       if (spec.lower == LowerStyle::Shorts || spec.lower == LowerStyle::Skirt) {
-        // Bare lower legs (skin) + shorts/skirt upper leg
-        drawCapsule(c, knee, ank, 11.5, 9.5, spec.skin, "rgba(170,150,145,0.25)", 7.5);
+        drawCurvedStrip(c, legPts, 10.5, 8.5, spec.skin, "rgba(170,150,145,0.22)", 6.8, false);
         if (spec.lower == LowerStyle::Shorts) {
-          drawCapsule(c, hip, knee, 22.0, 20.0, spec.lowerCol, spec.lowerShade, 8.0);
-        } else {
-          drawCapsule(c, hip, knee, 13.0, 11.5, spec.skin, "rgba(170,150,145,0.25)", 7.5);
+          std::vector<vec2> shPts(legPts.begin(), legPts.begin() + 6);
+          drawCurvedStrip(c, shPts, 21.0, 18.5, spec.lowerCol, spec.lowerShade, 7.6, false);
         }
       } else {
-        double wTop = spec.lower == LowerStyle::Cargo ? 24.0 : spec.lower == LowerStyle::Joggers ? 21.0 : 19.5;
-        double wBot = spec.lower == LowerStyle::Joggers ? 12.5 : spec.lower == LowerStyle::Cargo ? 20.0 : 16.5;
-        drawCapsule(c, hip, knee, wTop, (wTop + wBot) * 0.5, spec.lowerCol, spec.lowerShade, 8.5);
-        drawCapsule(c, knee, ank, (wTop + wBot) * 0.5, wBot, spec.lowerCol, spec.lowerShade, 8.5);
+        double wTop = spec.lower == LowerStyle::Cargo ? 22.0 : spec.lower == LowerStyle::Joggers ? 19.5 : 17.5;
+        double wBot = spec.lower == LowerStyle::Joggers ? 11.5 : spec.lower == LowerStyle::Cargo ? 18.0 : 14.5;
+        drawCurvedStrip(c, legPts, wTop, wBot, spec.lowerCol, spec.lowerShade, 7.8, false);
         if (spec.lower == LowerStyle::Cargo) {
-          // Side cargo flap pocket
+          vec2 mid = legPts[5];
           c.fillStyle(spec.lowerShade);
-          c.fillRect(knee.x - 12, (hip.y + knee.y) * 0.5, 24, 28);
+          c.fillRect(mid.x - 10, mid.y - 10, 20, 24);
           c.strokeStyle(INK);
-          c.lineWidth(3.0);
-          c.strokeRect(knee.x - 12, (hip.y + knee.y) * 0.5, 24, 28);
+          c.lineWidth(2.4);
+          c.strokeRect(mid.x - 10, mid.y - 10, 20, 24);
         }
         if (spec.lower == LowerStyle::Joggers) {
-          inkLine(c, {ank.x - 13, ank.y - 6}, {ank.x + 13, ank.y - 6}, spec.lowerShade, 7.0);
+          inkLine(c, {legEnd.x - 12, legEnd.y + 2}, {legEnd.x + 12, legEnd.y + 2}, spec.lowerShade, 6.0);
         }
       }
-      drawShoe(c, ank, facingSign, spec.shoes, spec.shoeCol, spec.soleCol, spec.skin, spec.sockCol);
+      drawShoe(c, ank, sideSign, spec.shoes, spec.shoeCol, spec.soleCol, spec.skin, spec.sockCol);
     };
 
-    drawLeg(hipL, kneeL, ankL, -1.0);
-    drawLeg(hipR, kneeR, ankR, 1.0);
+    drawLeg(hipL, legEndL, ankL, -1.0, strideX);
+    drawLeg(hipR, legEndR, ankR, 1.0, -strideX);
 
-    // Skirt pleated A-line over upper legs
     if (spec.lower == LowerStyle::Skirt) {
       c.beginPath();
-      c.moveTo(-spec.hipW + 2, hipY + 8);
-      c.lineTo(spec.hipW - 2, hipY + 8);
-      c.lineTo(spec.hipW + 34, hipY + spec.legLen * 0.56);
-      c.quadraticCurveTo(0, hipY + spec.legLen * 0.62, -spec.hipW - 34, hipY + spec.legLen * 0.56);
+      c.moveTo(-spec.hipW + 2, hipY + 4);
+      c.lineTo(spec.hipW - 2, hipY + 4);
+      c.lineTo(spec.hipW + 30, hipY + spec.legLen * 0.54);
+      c.quadraticCurveTo(0, hipY + spec.legLen * 0.60, -spec.hipW - 30, hipY + spec.legLen * 0.54);
       c.closePath();
       c.strokeStyle(INK);
-      c.lineWidth(11.0);
+      c.lineWidth(9.0);
       c.lineJoin("round");
       c.stroke();
       c.fillStyle(spec.lowerCol);
       c.fill();
-      for (int i = -2; i <= 2; i++) inkLine(c, {i * 20.0, hipY + 14}, {i * 29.0, hipY + spec.legLen * 0.54}, spec.lowerShade, 3.0);
+      for (int i = -2; i <= 2; i++) inkLine(c, {i * 18.0, hipY + 10}, {i * 26.0, hipY + spec.legLen * 0.52}, spec.lowerShade, 2.4);
     }
 
-    // -------------------------------------------------------------- torso + shoulders
+    // -------------------------------------------------------------- arms tucked behind torso shoulders + torso + head
     c.save();
     c.translate(0, hipY);
     c.rotate(rad(lean));
     c.translate(0, -hipY);
 
-    drawTorsoAndShoulders(c, spec, neckY, hipY, yaw);
-
-    // -------------------------------------------------------------- arms + sleeves + hands
-    vec2 shL{-spec.shoulderW, neckY + 26};
-    vec2 shR{spec.shoulderW, neckY + 26};
-    double swing = walkAmt * std::sin(walkPhase) * 38.0;
-    vec2 defaultHL{-spec.shoulderW - 42, hipY + 16 - swing};
-    vec2 defaultHR{spec.shoulderW + 42, hipY + 16 + swing};
+    vec2 shL{-spec.shoulderW + 6.0, neckY + 24.0};
+    vec2 shR{spec.shoulderW - 6.0, neckY + 24.0};
+    double swing = walkAmt * std::sin(walkPhase) * 34.0;
+    vec2 defaultHL{-spec.shoulderW - 18.0, hipY - 12.0 - swing};
+    vec2 defaultHR{spec.shoulderW + 18.0, hipY - 12.0 + swing};
     vec2 targetL = hTargetL ? (vec2{0, neckY} + *hTargetL) : defaultHL;
     vec2 targetR = hTargetR ? (vec2{0, neckY} + *hTargetR) : defaultHR;
 
     auto drawArm = [&](vec2 sh, vec2 wr, double sideSign, HandPose hp) {
-      // 1. Smooth curvy black ink arm along the full quadratic Bezier (same house feel as kit::Actor)
       BowCurve curve = sampleBowArm(sh, wr, sideSign, spec.armLen, 16);
-      drawCurvedStrip(c, curve.pts, 6.2, 5.4, INK, "", 0.0);
+      // 1. Smooth curvy black ink arm along the full quadratic Bezier (zero stiff joints)
+      drawCurvedStrip(c, curve.pts, 6.0, 5.2, INK, "", 0.0, true);
 
-      // 2. Cover the upper portion (or full arm) in the sleeve garment along the exact same spline
+      // 2. Cover upper portion (or full arm) in sleeve garment along the exact same spline
       if (spec.sleeve != SleeveStyle::Sleeveless) {
         double frac = spec.sleeve == SleeveStyle::Long ? 1.0 : spec.sleeve == SleeveStyle::Rolled ? 0.56 : 0.36;
         int endIdx = std::max(2, (int)std::lround(frac * (curve.pts.size() - 1)));
         std::vector<vec2> sleevePts(curve.pts.begin(), curve.pts.begin() + endIdx + 1);
-        double wEnd = spec.sleeve == SleeveStyle::Long ? 11.4 : 13.8;
-        drawCurvedStrip(c, sleevePts, 14.8, wEnd, spec.topCol, spec.topShade, 7.2);
+        double wEnd = spec.sleeve == SleeveStyle::Long ? 10.6 : 13.0;
+        drawCurvedStrip(c, sleevePts, 13.5, wEnd, spec.topCol, spec.topShade, 6.6, true);
 
         vec2 endPt = sleevePts.back();
         vec2 tan = endPt - sleevePts[sleevePts.size() - 2];
         double cuffAng = std::atan2(tan.y, tan.x) + PI / 2.0;
         if (spec.sleeve == SleeveStyle::Rolled) {
-          filledEllipse(c, endPt.x, endPt.y, 16.5, 9.0, cuffAng, spec.topAccent, INK, 3.6);
+          filledEllipse(c, endPt.x, endPt.y, 15.0, 8.2, cuffAng, spec.topAccent, INK, 3.0);
         } else if (spec.sleeve == SleeveStyle::Short) {
-          filledEllipse(c, endPt.x, endPt.y, 16.2, 7.0, cuffAng, spec.topShade, INK, 3.2);
+          filledEllipse(c, endPt.x, endPt.y, 14.8, 6.4, cuffAng, spec.topShade, INK, 2.8);
         }
       }
 
@@ -1182,10 +1196,11 @@ struct ModularActor::Impl {
       drawHand(c, wr, handAng, sideSign, spec.handStyle, hp, spec.skin);
     };
 
+    // Draw arms BEFORE torso so shoulder roots tuck seamlessly behind the jacket/coat silhouette
     drawArm(shL, targetL, -1.0, hPoseL);
     drawArm(shR, targetR, 1.0, hPoseR);
 
-    // -------------------------------------------------------------- head & face
+    drawTorsoAndShoulders(c, spec, neckY, hipY, yaw);
     drawHeadAndFace(c, spec, headC, yaw, tilt, face, gaze, blink, browL, browR, talk, t, sweat);
 
     c.restore();
@@ -1223,7 +1238,6 @@ void ModularActor::live(World& w) {
 }
 
 void ModularActor::update(double t, World& w) {
-  // Update billboard rotation toward camera (same slight angle feel as kit::Actor)
   vec3 p = node->pos;
   vec3 to = w.cam.pos - p;
   double d = std::remainder(std::atan2(to.x, to.z) - impl->opt.base, 2 * PI);

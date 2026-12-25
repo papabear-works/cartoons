@@ -129,3 +129,38 @@ jobs:
               sys.exit(1)
           print(f"Delimiter check passed for {len(files)} C++ file(s).")
           PY
+
+      - name: Anti-slop rig geometry & silhouette invariants
+        run: |
+          python3 - <<'PY'
+          import sys
+          from pathlib import Path
+
+          rig_cpp = Path("rigs/custom_rig.cpp").read_text(encoding="utf-8")
+          rig_html = Path("rigs/rig_customizer.html").read_text(encoding="utf-8")
+          errors = []
+
+          # 1. Legs must never be drawn as two separate ink-capped capsules (causes knee joint rings)
+          if "drawCapsule(c, hip, knee" in rig_cpp or "drawCapsule(hip, knee" in rig_html:
+              errors.append("Segmented hip->knee capsule detected (causes exposed knee joint rings); use continuous 2-pass leg path.")
+
+          # 2. Arms must use bounded bowArm curve (prevent chicken-wing overshoot)
+          if "0.35 * std::max" in rig_cpp or "0.35 * Math.max" in rig_html:
+              errors.append("Unbounded arm bend formula detected (causes chicken-wing elbows); use bounded natural bow.")
+
+          # 3. Hands must use 2-pass unified silhouette (no per-finger outer INK roundRect)
+          if "for (int pass = 0; pass < 2; pass++)" not in rig_cpp or "for (let pass = 0; pass < 2; pass++)" not in rig_html:
+              errors.append("Missing 2-pass unified hand silhouette loop (pass 0 = INK, pass 1 = skin fill).")
+
+          # 4. Golden comparison shot must exist in rig_showcase
+          showcase = Path("films/rig_showcase/rig_showcase.cpp").read_text(encoding="utf-8")
+          if "golden_compare" not in showcase:
+              errors.append("films/rig_showcase/rig_showcase.cpp missing golden_compare shot against kit::Actor.")
+
+          if errors:
+              print("Anti-slop rig checks failed:")
+              for e in errors:
+                  print("  -", e)
+              sys.exit(1)
+          print("All anti-slop rig invariants passed.")
+          PY
