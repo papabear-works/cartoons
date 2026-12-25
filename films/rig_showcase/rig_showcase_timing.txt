@@ -1,0 +1,5 @@
+# rig_showcase.cpp — 12.0 s visual showcase of modular 2.5D character rigs.
+lineup        3.0  1
+hands_close   3.0  1
+lower_shoes   3.0  1
+walk_motion   3.0  1
