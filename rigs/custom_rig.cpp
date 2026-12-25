@@ -119,13 +119,15 @@ struct BowCurve {
   vec2 endTangent;
 };
 
-BowCurve sampleBowArm(vec2 sh, vec2 wr, double sideSign, double armLen, int segs = 16) {
+BowCurve sampleBowArm(vec2 sh, vec2 wr, double sideSign, double armLen, int segs = 16,
+                      double walkDirX = 0.0, double sideWalk = 0.0) {
   vec2 a = wr - sh;
   double L = std::max(1.0, length(a));
-  // Bounded natural outward bow (never spikes into chicken-wing elbows)
+  // Bounded natural bow: outward when facing camera, anatomically backward when walking sideways
   double bend = clamp(0.10 * L + 0.06 * std::max(0.0, armLen - L), 7.0, 17.0);
   vec2 perp{a.y / L, -a.x / L};
-  if (perp.x * sideSign < 0) perp = perp * -1.0;
+  double bowX = (sideWalk > 0.25 && std::fabs(walkDirX) > 0.2 && a.y > -12.0) ? -walkDirX : sideSign;
+  if (perp.x * bowX < 0) perp = perp * -1.0;
   // When wrist is raised above shoulder, keep curve bowing gracefully underarm/outward
   if (a.y < -15.0 && perp.y < 0) perp = perp * -1.0;
 
@@ -704,10 +706,11 @@ void drawTorsoAndShoulders(Canvas& c, const RigSpec& s, double neckY, double hip
   c.fillStyle(Paint(g));
   c.fillRect(-hW - 30, neckY - 30, (hW + 30) * 2, H + 80);
 
-  Gradient chin = c.createLinearGradient(0, neckY - 10, 0, neckY + H * 0.25);
-  chin.addColorStop(0.0, "rgba(38,48,88,0.38)").addColorStop(1.0, "rgba(38,48,88,0)");
+  double chinFade = s.upper == UpperStyle::Vest ? 0.16 : 0.24;
+  Gradient chin = c.createRadialGradient(shift, neckY - 8, 6.0, shift, neckY + 4, shW * 0.65);
+  chin.addColorStop(0.0, "rgba(38,48,88," + std::to_string(chinFade) + ")").addColorStop(1.0, "rgba(38,48,88,0)");
   c.fillStyle(Paint(chin));
-  c.fillRect(-hW - 20, neckY - 10, (hW + 20) * 2, H * 0.28);
+  c.fillRect(-hW - 20, neckY - 14, (hW + 20) * 2, H * 0.28);
 
   // Rich fabric weave flecks (matching people_cast.cpp::weave)
   drawClothTexture(c, -hW, neckY, hW, hipY + 12, "rgba(255,255,255,0.18)", "rgba(12,24,36,0.22)", 17, 90);
@@ -926,20 +929,30 @@ void drawTorsoAndShoulders(Canvas& c, const RigSpec& s, double neckY, double hip
       break;
     }
     case UpperStyle::Vest: {
-      // Contrasting shirt collar & upper bib + tailored waistcoat + buttons + welt pockets
-      c.fillStyle(s.topAccent);
-      c.fillRect(-hW - 10, neckY - 14, (hW + 10) * 2, H * 0.24);
+      // Pointed shirt collar + crisp V-bib + tailored waistcoat + buttons + welt pockets
       c.beginPath();
       c.moveTo(shift - 22, neckY - 12);
       c.lineTo(shift + 22, neckY - 12);
-      c.lineTo(shift, neckY + 58);
+      c.lineTo(shift, neckY + 56);
       c.closePath();
       c.fillStyle(s.topAccent);
       c.fill();
       c.strokeStyle(INK);
       c.lineWidth(2.4);
       c.stroke();
-      inkLine(c, {shift, neckY + 58}, {shift, hipY + 22}, INK, 2.6);
+      for (double sx : {-1.0, 1.0}) {
+        c.beginPath();
+        c.moveTo(shift, neckY + 4);
+        c.lineTo(shift + sx * 22, neckY - 12);
+        c.lineTo(shift + sx * 26, neckY + 14);
+        c.closePath();
+        c.fillStyle(s.topAccent);
+        c.fill();
+        c.strokeStyle(INK);
+        c.lineWidth(2.2);
+        c.stroke();
+      }
+      inkLine(c, {shift, neckY + 56}, {shift, hipY + 22}, INK, 2.6);
       for (int i = 0; i < 3; i++) filledCircle(c, shift, neckY + 76 + i * 24, 3.8, s.trimCol, INK, 1.8);
       for (double sx : {-1.0, 1.0}) {
         inkLine(c, {shift + sx * 18, hipY - 36}, {shift + sx * 38, hipY - 36}, s.topShade, 3.8);
@@ -1068,14 +1081,17 @@ MouthParams visemeByMood(const std::string& mood, int idx) {
   static const MouthParams D_WIDE   {false, 22.5, -5.0,  1.5, 21.0, 0.05, 0.34, 0.00, 0.68, 0, true};
   static const MouthParams D_SMILE  {false, 24.0, -7.0, -1.0, 16.5, 0.00, 0.40, 0.00, 0.48, 0, true};
   static const MouthParams D_MID    {false, 18.5, -2.5,  1.0, 14.5, 0.10, 0.36, 0.00, 0.42, 0, true};
-  static const MouthParams D_SOFT   {false, 16.0,  1.5,  0.5, 12.5, 0.18, 0.30, 0.00, 0.35, 0, false};
+  static const MouthParams D_SOFT   {false, 15.0,  2.5,  1.0, 11.5, 0.20, 0.22, 0.00, 0.30, 0, false};
+  static const MouthParams SAD_OPEN {false, 14.0,  5.5,  1.5, 13.0, 0.25, 0.12, 0.00, 0.28, 0, false};
+  static const MouthParams SAD_OO   {false, 11.0,  4.0, -5.5, 12.5, 0.78, 0.00, 0.00, 0.26, 0, false};
+  static const MouthParams SAD_SHUT {true,  14.0,  5.0, -4.0,  5.0, 0.00, 0.00, 0.00, 0.00, 0, false};
   static const MouthParams OO_VOWEL {false, 12.5,  0.0, -12.0, 16.0, 0.92, 0.16, 0.00, 0.46, 0, false};
   static const MouthParams GRIT_CON {false, 20.5, -2.0, -4.5,  9.5, 0.25, 0.52, 0.50, 0.00, 4, false};
   static const MouthParams CLOSED   {true,  14.5, -2.0,  4.0,  4.0, 0.00, 0.00, 0.00, 0.00, 0, false};
 
   static const std::array<MouthParams, 8> happySeq = {D_WIDE, D_SMILE, GRIT_CON, D_WIDE, OO_VOWEL, CLOSED, D_SMILE, D_MID};
   static const std::array<MouthParams, 8> angrySeq = {D_WIDE, GRIT_CON, D_MID, D_WIDE, OO_VOWEL, GRIT_CON, D_WIDE, D_MID};
-  static const std::array<MouthParams, 8> worrySeq = {D_SOFT, OO_VOWEL, CLOSED, D_MID, GRIT_CON, OO_VOWEL, CLOSED, D_SOFT};
+  static const std::array<MouthParams, 8> worrySeq = {SAD_OPEN, SAD_OO, SAD_SHUT, D_SOFT, SAD_OPEN, SAD_OO, SAD_SHUT, D_SOFT};
   static const std::array<MouthParams, 8> calmSeq  = {D_MID, D_SMILE, CLOSED, D_WIDE, OO_VOWEL, GRIT_CON, D_MID, CLOSED};
 
   const auto& seq = (mood == "happy" || mood == "excited") ? happySeq
@@ -1587,6 +1603,8 @@ void drawHeadAndFace(Canvas& c, const RigSpec& s, vec2 headC, double yaw, double
       if (heavyLid) {
         double tiltLid = face == "angry" ? sgn * -3.5 : 0.0;
         inkLine(c, {cx - 12 * es, cy - 4 + tiltLid}, {cx + 12 * es, cy - 4 - tiltLid}, INK, 4.4);
+      } else if (face == "sad") {
+        inkLine(c, {cx - 12 * es, cy - 2 + sgn * -3.0}, {cx + 12 * es, cy - 2 + sgn * 3.0}, INK, 3.8);
       } else {
         c.beginPath();
         c.arc(cx, cy + 1, 12.5 * es, PI + 0.35, 2 * PI - 0.35);
@@ -1676,8 +1694,8 @@ void drawHeadAndFace(Canvas& c, const RigSpec& s, vec2 headC, double yaw, double
 
   // Facial hair
   if (s.facialHair == FacialHair::Moustache) {
-    filledEllipse(c, shiftX - 15, ey + 32, 18, 7.5, -0.25, s.hairCol, INK, 2.8);
-    filledEllipse(c, shiftX + 15, ey + 32, 18, 7.5, 0.25, s.hairCol, INK, 2.8);
+    filledEllipse(c, shiftX - 15, ey + 31, 18, 7.8, -0.22, s.hairCol, INK, 3.2);
+    filledEllipse(c, shiftX + 15, ey + 31, 18, 7.8, 0.22, s.hairCol, INK, 3.2);
   } else if (s.facialHair == FacialHair::Beard) {
     c.beginPath();
     c.arc(shiftX, ey + 26, 46, 0.1, PI - 0.1);
@@ -2156,19 +2174,19 @@ struct ModularActor::Impl {
 
     // -------------------------------------------------------------- continuous 2-pass legs with heel-strike & toe-pitch
     const double sideWalk = walking ? std::fabs(strideDirX) * walkPower : 0.0;
-    const double hipOffX = spec.hipW * 0.42 * (1.0 - 0.55 * sideWalk);
+    const double hipOffX = spec.hipW * 0.44 * (1.0 - 0.30 * sideWalk);
     const double swL = walkPower * std::sin(walkPhase);
     const double swR = -swL;
     const double airL = walkPower * std::max(0.0, std::cos(walkPhase));
     const double airR = walkPower * std::max(0.0, -std::cos(walkPhase));
 
-    const double strideReachX = 46.0 * strideDirX;
+    const double strideReachX = 50.0 * strideDirX;
     const double strideReachZ = 14.0 * strideFwdZ;
     const double liftHeight = 24.0 + 18.0 * walkStrut;
 
     vec2 hipL{-hipOffX, hipY + 4}, hipR{hipOffX, hipY + 4};
-    vec2 ankL{-hipOffX * (1.0 - 0.5 * sideWalk) + swL * strideReachX, ankleY - airL * liftHeight - swL * strideReachZ};
-    vec2 ankR{hipOffX * (1.0 - 0.5 * sideWalk) + swR * strideReachX, ankleY - airR * liftHeight - swR * strideReachZ};
+    vec2 ankL{-hipOffX * (1.0 - 0.32 * sideWalk) + swL * strideReachX, ankleY - airL * liftHeight - swL * strideReachZ};
+    vec2 ankR{hipOffX * (1.0 - 0.32 * sideWalk) + swR * strideReachX, ankleY - airR * liftHeight - swR * strideReachZ};
     vec2 legEndL = ankL + vec2{0, -10};
     vec2 legEndR = ankR + vec2{0, -10};
 
@@ -2219,8 +2237,10 @@ struct ModularActor::Impl {
       drawShoe(c, ank, shoeFace, spec.shoes, spec.shoeCol, spec.soleCol, spec.skin, spec.sockCol, shoeTilt);
     };
 
-    // Draw swinging leg cleanly
-    if (airL > airR) {
+    // Lock near/far leg draw order in 3/4 walk (matching engine/src/kit/people.cpp:207)
+    bool farLegR = sideWalk > 0.35 && strideDirX > 0;
+    bool farLegL = sideWalk > 0.35 && strideDirX < 0;
+    if (farLegR || (!farLegL && airL > airR)) {
       drawLeg(hipR, legEndR, ankR, 1.0, airR, shoeTiltR, faceR);
       drawLeg(hipL, legEndL, ankL, -1.0, airL, shoeTiltL, faceL);
     } else {
@@ -2283,21 +2303,27 @@ struct ModularActor::Impl {
     c.rotate(rad(lean));
     c.translate(0, -hipY);
 
-    double shPull = sideWalk * 0.65;
-    vec2 shL{(-spec.shoulderW + 6.0) * (1.0 - shPull), neckY + 24.0};
-    vec2 shR{(spec.shoulderW - 6.0) * (1.0 - shPull), neckY + 24.0};
+    // Natural 3/4 turn shoulder placement: near shoulder centers along side-torso seam; far shoulder tucks behind front chest
+    double turnIn = 1.0 - 0.36 * sideWalk;
+    double yawShift = clamp(yaw, -1.0, 1.0) * 14.0;
+    double baseShL = (-spec.shoulderW + 8.0) * turnIn + yawShift * 0.45;
+    double baseShR = (spec.shoulderW - 8.0) * turnIn + yawShift * 0.45;
+    vec2 shL{lerp(baseShL, strideDirX > 0 ? -16.0 : 12.0 * strideDirX, sideWalk * 0.55), neckY + 24.0};
+    vec2 shR{lerp(baseShR, strideDirX < 0 ? 16.0 : 12.0 * strideDirX, sideWalk * 0.55), neckY + 24.0};
 
-    // During sideways walk, arms swing across a centered shoulder arc (matching people_poses.cpp)
-    double armSwingL = walkPower * std::sin(walkPhase + PI) * (38.0 + 18.0 * walkStrut) * strideDirX;
-    double armSwingR = walkPower * std::sin(walkPhase) * (38.0 + 18.0 * walkStrut) * strideDirX;
+    // During sideways walk, arms swing across a wide symmetric arc centered on each shoulder's plumb line
+    double armSwingL = walkPower * std::sin(walkPhase + PI) * (52.0 + 18.0 * walkStrut) * strideDirX;
+    double armSwingR = walkPower * std::sin(walkPhase) * (52.0 + 18.0 * walkStrut) * strideDirX;
     double armLiftL = walkPower * std::abs(std::sin(walkPhase + PI)) * (8.0 + 14.0 * walkStrut);
     double armLiftR = walkPower * std::abs(std::sin(walkPhase)) * (8.0 + 14.0 * walkStrut);
 
     double idleX = std::sin(t * 2.6 + 0.5) * 2.0;
     double idleY = std::sin(t * 2.9 + 1.1) * 1.4;
 
-    vec2 walkRestL{lerp(armTargetL.x, 4.0 * strideDirX, sideWalk), armTargetL.y};
-    vec2 walkRestR{lerp(armTargetR.x, 4.0 * strideDirX, sideWalk), armTargetR.y};
+    double restBiasL = shL.x + (strideDirX < 0 ? 10.0 * strideDirX : 2.0 * strideDirX);
+    double restBiasR = shR.x + (strideDirX > 0 ? 10.0 * strideDirX : 2.0 * strideDirX);
+    vec2 walkRestL{lerp(armTargetL.x, restBiasL, sideWalk), armTargetL.y};
+    vec2 walkRestR{lerp(armTargetR.x, restBiasR, sideWalk), armTargetR.y};
     vec2 targetL = vec2{0, neckY} + walkRestL + vec2{armSwingL + idleX, -armLiftL + idleY};
     vec2 targetR = vec2{0, neckY} + walkRestR + vec2{armSwingR - idleX, -armLiftR + idleY};
     if (walking && walkPower > 0.05 && !gripL && !gripR && std::fabs(armTargetL.y - armTargetR.y) < 2.0) {
@@ -2323,16 +2349,18 @@ struct ModularActor::Impl {
     projectGrip(gripL, gripOnL, targetL);
     projectGrip(gripR, gripOnR, targetR);
 
-    auto drawArm = [&](vec2 sh, vec2 wr, double sideSign, HandPose hp) {
-      BowCurve curve = sampleBowArm(sh, wr, sideSign, spec.armLen, 16);
-      drawCurvedStrip(c, curve.pts, 6.0, 5.2, INK, "", 0.0, true);
+    auto drawArm = [&](vec2 sh, vec2 wr, double sideSign, HandPose hp, bool isFar) {
+      BowCurve curve = sampleBowArm(sh, wr, sideSign, spec.armLen, 16, walking ? strideDirX : 0.0, sideWalk);
+      const std::string& outlineCol = isFar ? std::string("#3d2f36") : INK;
+      drawCurvedStrip(c, curve.pts, 6.0, 5.2, outlineCol, "", 0.0, true);
 
       if (spec.sleeve != SleeveStyle::Sleeveless) {
         double frac = spec.sleeve == SleeveStyle::Long ? 1.0 : spec.sleeve == SleeveStyle::Rolled ? 0.56 : 0.36;
         int endIdx = std::max(2, (int)std::lround(frac * (curve.pts.size() - 1)));
         std::vector<vec2> sleevePts(curve.pts.begin(), curve.pts.begin() + endIdx + 1);
         double wEnd = spec.sleeve == SleeveStyle::Long ? 10.6 : 13.0;
-        drawCurvedStrip(c, sleevePts, 13.5, wEnd, spec.topCol, spec.topShade, 6.6, true);
+        const std::string& fillCol = isFar ? spec.topShade : spec.topCol;
+        drawCurvedStrip(c, sleevePts, 13.5, wEnd, fillCol, spec.topShade, 6.6, true);
         int midIdx = (int)sleevePts.size() / 2;
         drawTaperedWave(c, sleevePts[midIdx] + vec2{-sideSign * 5, -3}, sleevePts[midIdx] + vec2{0, 2}, sleevePts[midIdx] + vec2{sideSign * 4, 2}, sleevePts[midIdx] + vec2{sideSign * 6, -2}, 1.2, 2.5, 0.4, "rgba(12,24,36,0.30)", 8);
         for (size_t k = 2; k + 2 < sleevePts.size(); k += 3) {
@@ -2343,9 +2371,9 @@ struct ModularActor::Impl {
         vec2 tan = endPt - sleevePts[sleevePts.size() - 2];
         double cuffAng = std::atan2(tan.y, tan.x) + PI / 2.0;
         if (spec.sleeve == SleeveStyle::Rolled) {
-          filledEllipse(c, endPt.x, endPt.y, 15.0, 8.2, cuffAng, spec.topAccent, INK, 3.0);
+          filledEllipse(c, endPt.x, endPt.y, 15.0, 8.2, cuffAng, spec.topAccent, outlineCol, 3.0);
         } else if (spec.sleeve == SleeveStyle::Short) {
-          filledEllipse(c, endPt.x, endPt.y, 14.8, 6.4, cuffAng, spec.topShade, INK, 2.8);
+          filledEllipse(c, endPt.x, endPt.y, 14.8, 6.4, cuffAng, spec.topShade, outlineCol, 2.8);
         }
       }
 
@@ -2353,16 +2381,18 @@ struct ModularActor::Impl {
       drawHand(c, wr, handAng, sideSign, spec.handStyle, hp, spec.skin);
     };
 
-    // During sideways walk, the near arm (side facing camera) draws IN FRONT of the torso; far arm behind
-    bool frontL = sideWalk > 0.35 && strideDirX < 0;
-    bool frontR = sideWalk > 0.35 && strideDirX > 0;
-    if (!frontL) drawArm(shL, targetL, -1.0, hPoseL);
-    if (!frontR) drawArm(shR, targetR, 1.0, hPoseR);
+    // During sideways 3/4 walk: near arm (L when walking right, R when walking left) draws IN FRONT of torso; far arm behind
+    bool frontL = sideWalk > 0.35 && strideDirX > 0;
+    bool frontR = sideWalk > 0.35 && strideDirX < 0;
+    bool farL = sideWalk > 0.35 && strideDirX < 0;
+    bool farR = sideWalk > 0.35 && strideDirX > 0;
+    if (!frontL) drawArm(shL, targetL, -1.0, hPoseL, farL);
+    if (!frontR) drawArm(shR, targetR, 1.0, hPoseR, farR);
 
     drawTorsoAndShoulders(c, spec, neckY, hipY, yaw);
 
-    if (frontL) drawArm(shL, targetL, -1.0, hPoseL);
-    if (frontR) drawArm(shR, targetR, 1.0, hPoseR);
+    if (frontL) drawArm(shL, targetL, -1.0, hPoseL, false);
+    if (frontR) drawArm(shR, targetR, 1.0, hPoseR, false);
 
     drawHeadAndFace(c, spec, headC, yaw, tilt, face, gaze, blink, browL, browR, talk, t, sweat);
 

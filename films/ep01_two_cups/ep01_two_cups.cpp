@@ -74,15 +74,15 @@ std::shared_ptr<World> emptyHalfShot() {
   w->add(coffeeMug({3.22, 0.616, -6.52}, "#f5efe4"));
   w->add(coffeeMug({2.58, 0.616, -6.52}, "#e2a256"));
 
-  auto arthur = spawnRig(*w, presetArthurRig(), {1.45, WALK_Y, -5.85});
+  auto arthur = spawnRig(*w, presetArthurRig(), {1.30, WALK_Y, -5.85});
   arthur->key({.t = 0, .dur = 0, .face = "sad", .pose = "relaxed", .gaze = vec2{0.55, 0.15}, .talk = "sad"})
-      .key({.t = 0.2, .dur = 1.6, .ease = "linear", .at = vec3{1.85, WALK_Y, -5.85}, .walk = true, .stride = 0.7})
-      .key({.t = 2.0, .dur = 0.3, .pose = "slump", .face = "tired"})
+      .key({.t = 0.2, .dur = 1.9, .ease = "linear", .at = vec3{1.90, WALK_Y, -5.85}, .walk = true, .stride = 0.72})
+      .key({.t = 2.25, .dur = 0.3, .pose = "slump", .face = "sad"})
       .key({.t = 3.9, .dur = 0.15, .talk = "off"})
       .live(*w);
 
   w->camera = cameraPath({
-      {.t = 0, .p = {2.55, 1.52, -1.6}, .look = vec3{2.55, 1.35, -7.2}, .fov = 66, .creep = 0.12},
+      {.t = 0, .p = {2.55, 1.88, 1.6}, .look = vec3{2.55, 2.22, -14.0}, .fov = 66, .creep = 0.12},
   });
   return w;
 }
@@ -105,7 +105,7 @@ std::shared_ptr<World> mayaSitsShot() {
       .live(*w);
 
   w->camera = cameraPath({
-      {.t = 0, .p = {2.75, 1.58, -1.2}, .look = vec3{2.75, 1.5, -8.0}, .fov = 68, .creep = 0.10},
+      {.t = 0, .p = {2.75, 1.88, 1.6}, .look = vec3{2.75, 2.22, -14.0}, .fov = 66, .creep = 0.10},
   });
   return w;
 }
