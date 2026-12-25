@@ -1,0 +1,962 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Cartoons Studio — 2.5D Modular Character Rig Customizer</title>
+<style>
+  :root {
+    --bg: #111521;
+    --panel: #191f30;
+    --panel-2: #222940;
+    --border: #2e3754;
+    --text: #eef1f7;
+    --muted: #9aa6c4;
+    --accent: #3cc0b8;
+    --accent-2: #f08a3c;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    display: grid;
+    grid-template-columns: minmax(360px, 1.05fr) minmax(380px, 1fr);
+    min-height: 100vh;
+  }
+  @media (max-width: 960px) {
+    body { grid-template-columns: 1fr; }
+  }
+  .stage {
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    padding: 18px;
+    background: radial-gradient(circle at 50% 35%, #233055 0%, #141928 70%);
+    border-right: 1px solid var(--border);
+  }
+  @media (max-width: 960px) {
+    .stage { position: relative; height: auto; border-right: none; border-bottom: 1px solid var(--border); }
+  }
+  .stage-header {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .stage-header h1 {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+  }
+  .badge {
+    font-size: 11px;
+    padding: 3px 8px;
+    border-radius: 999px;
+    background: rgba(60, 192, 184, 0.16);
+    color: var(--accent);
+    border: 1px solid rgba(60, 192, 184, 0.4);
+  }
+  .canvas-wrap {
+    flex: 1;
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 440px;
+    margin: 10px 0;
+  }
+  canvas {
+    max-width: 100%;
+    max-height: calc(100vh - 180px);
+    border-radius: 16px;
+    box-shadow: 0 22px 60px rgba(0,0,0,0.45);
+    background: linear-gradient(180deg, #6b8bd6 0%, #9ab4e8 58%, #dce4f0 74%, #c9c4bb 74%, #b5afa4 100%);
+  }
+  .transport {
+    width: 100%;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+    justify-content: center;
+  }
+  button {
+    appearance: none;
+    border: 1px solid var(--border);
+    background: var(--panel-2);
+    color: var(--text);
+    padding: 7px 12px;
+    border-radius: 8px;
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.15s, border-color 0.15s, transform 0.08s;
+  }
+  button:hover { background: #2c3554; border-color: #4b5882; }
+  button:active { transform: translateY(1px); }
+  button.primary {
+    background: var(--accent);
+    color: #0b1919;
+    border-color: transparent;
+  }
+  button.primary:hover { background: #52d1c9; }
+  button.active {
+    background: rgba(240, 138, 60, 0.22);
+    border-color: var(--accent-2);
+    color: #ffd6b3;
+  }
+  .sidebar {
+    padding: 18px 20px 36px;
+    overflow-y: auto;
+  }
+  .presets {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+    margin-bottom: 16px;
+  }
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 12px 14px;
+    margin-bottom: 12px;
+  }
+  .card h2 {
+    margin: 0 0 10px;
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--muted);
+  }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 9px 12px;
+  }
+  .field {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .field.full { grid-column: 1 / -1; }
+  label {
+    font-size: 11.5px;
+    color: var(--muted);
+    display: flex;
+    justify-content: space-between;
+  }
+  select, input[type="text"], input[type="color"], input[type="range"] {
+    width: 100%;
+    border-radius: 7px;
+    border: 1px solid var(--border);
+    background: var(--panel-2);
+    color: var(--text);
+    font-size: 12.5px;
+    padding: 6px 8px;
+  }
+  input[type="color"] {
+    padding: 2px;
+    height: 32px;
+    cursor: pointer;
+  }
+  input[type="range"] {
+    padding: 0;
+    accent-color: var(--accent);
+    background: transparent;
+    border: none;
+  }
+  .checks {
+    display: flex;
+    gap: 14px;
+    flex-wrap: wrap;
+    align-items: center;
+    padding-top: 4px;
+  }
+  .checks label {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--text);
+    cursor: pointer;
+  }
+  pre {
+    margin: 8px 0 0;
+    background: #0d1019;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 12px;
+    font-size: 11.5px;
+    line-height: 1.45;
+    color: #cde2ff;
+    overflow-x: auto;
+    max-height: 280px;
+  }
+</style>
+</head>
+<body>
+  <section class="stage">
+    <div class="stage-header">
+      <h1>2.5D Modular Character Rig Customizer</h1>
+      <span class="badge">studio::rig · Live Preview</span>
+    </div>
+    <div class="canvas-wrap">
+      <canvas id="cv" width="540" height="720"></canvas>
+    </div>
+    <div class="transport">
+      <button id="btnWalk">Walk Cycle: OFF</button>
+      <button id="btnTalk">Talk: OFF</button>
+      <button id="btnBlink">Blink</button>
+      <button id="btnPop">Pop Bounce</button>
+      <button id="btnSweat">Sweat: OFF</button>
+      <button id="btnGrid">Guides: ON</button>
+    </div>
+  </section>
+
+  <section class="sidebar">
+    <div class="presets">
+      <button data-preset="max">Max</button>
+      <button data-preset="ivy">Ivy</button>
+      <button data-preset="gus">Gus</button>
+      <button data-preset="leo">Leo</button>
+      <button data-preset="builder">Builder</button>
+      <button id="btnRandom" class="primary">Randomize</button>
+    </div>
+
+    <div class="card">
+      <h2>Identity &amp; Proportions</h2>
+      <div class="grid">
+        <div class="field"><label>Name</label><input id="name" type="text" /></div>
+        <div class="field"><label>Scale <span id="v_scale"></span></label><input id="scale" type="range" min="0.8" max="1.15" step="0.01" /></div>
+        <div class="field"><label>Shoulder W <span id="v_shoulderW"></span></label><input id="shoulderW" type="range" min="48" max="84" step="1" /></div>
+        <div class="field"><label>Waist W <span id="v_waistW"></span></label><input id="waistW" type="range" min="42" max="86" step="1" /></div>
+        <div class="field"><label>Hip W <span id="v_hipW"></span></label><input id="hipW" type="range" min="52" max="88" step="1" /></div>
+        <div class="field"><label>Torso H <span id="v_torsoH"></span></label><input id="torsoH" type="range" min="150" max="220" step="2" /></div>
+        <div class="field"><label>Leg Len <span id="v_legLen"></span></label><input id="legLen" type="range" min="200" max="290" step="2" /></div>
+        <div class="field"><label>Arm Len <span id="v_armLen"></span></label><input id="armLen" type="range" min="155" max="235" step="2" /></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Head, Hair &amp; Expression</h2>
+      <div class="grid">
+        <div class="field"><label>Head Shape</label><select id="headShape"></select></div>
+        <div class="field"><label>Hair Style</label><select id="hair"></select></div>
+        <div class="field"><label>Eyewear</label><select id="eyewear"></select></div>
+        <div class="field"><label>Facial Hair</label><select id="facialHair"></select></div>
+        <div class="field"><label>Skin</label><input id="skin" type="color" /></div>
+        <div class="field"><label>Hair Color</label><input id="hairCol" type="color" /></div>
+        <div class="field"><label>Hair Dark</label><input id="hairDark" type="color" /></div>
+        <div class="field"><label>Hair Highlight</label><input id="hairHi" type="color" /></div>
+        <div class="field"><label>Expression</label><select id="face"></select></div>
+        <div class="field"><label>Head Yaw <span id="v_yaw"></span></label><input id="yaw" type="range" min="-0.9" max="0.9" step="0.02" /></div>
+        <div class="field"><label>Head Tilt <span id="v_tilt"></span></label><input id="tilt" type="range" min="-18" max="18" step="1" /></div>
+        <div class="field"><label>Torso Lean <span id="v_lean"></span></label><input id="lean" type="range" min="-14" max="14" step="1" /></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Upper Body, Shoulders &amp; Sleeves</h2>
+      <div class="grid">
+        <div class="field"><label>Upper Style</label><select id="upper"></select></div>
+        <div class="field"><label>Shoulders</label><select id="shoulder"></select></div>
+        <div class="field"><label>Sleeves</label><select id="sleeve"></select></div>
+        <div class="field"><label>Squat <span id="v_squat"></span></label><input id="squat" type="range" min="0" max="1" step="0.02" /></div>
+        <div class="field"><label>Top Color</label><input id="topCol" type="color" /></div>
+        <div class="field"><label>Top Shade</label><input id="topShade" type="color" /></div>
+        <div class="field"><label>Top Accent</label><input id="topAccent" type="color" /></div>
+        <div class="field"><label>Trim Color</label><input id="trimCol" type="color" /></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Hands &amp; Poses</h2>
+      <div class="grid">
+        <div class="field full"><label>Hand Style</label><select id="handStyle"></select></div>
+        <div class="field"><label>Left Hand Pose</label><select id="defaultHandL"></select></div>
+        <div class="field"><label>Right Hand Pose</label><select id="defaultHandR"></select></div>
+        <div class="field"><label>Left Raise <span id="v_raiseL"></span></label><input id="raiseL" type="range" min="0" max="1" step="0.02" /></div>
+        <div class="field"><label>Right Raise <span id="v_raiseR"></span></label><input id="raiseR" type="range" min="0" max="1" step="0.02" /></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Lower Body &amp; Shoes</h2>
+      <div class="grid">
+        <div class="field"><label>Lower Style</label><select id="lower"></select></div>
+        <div class="field"><label>Shoe Style</label><select id="shoes"></select></div>
+        <div class="field"><label>Lower Color</label><input id="lowerCol" type="color" /></div>
+        <div class="field"><label>Lower Shade</label><input id="lowerShade" type="color" /></div>
+        <div class="field"><label>Belt Color</label><input id="beltCol" type="color" /></div>
+        <div class="field"><label>Shoe Color</label><input id="shoeCol" type="color" /></div>
+        <div class="field"><label>Sole Color</label><input id="soleCol" type="color" /></div>
+        <div class="field"><label>Sock Color</label><input id="sockCol" type="color" /></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Export to C++ (`studio::rig::RigSpec`)</h2>
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <button id="btnCopyCpp" class="primary">Copy C++ RigSpec</button>
+        <button id="btnDownloadJson">Download JSON</button>
+      </div>
+      <pre id="cppOut"></pre>
+    </div>
+  </section>
+
+<script>
+const INK = "#191c26";
+const HEAD_R = 96;
+const ENUMS = {
+  headShape: ["Round", "Oval", "Square", "Pear"],
+  hair: ["Quiff", "Bob", "Curls", "Ponytail", "Spiky", "Buzz", "Bald"],
+  eyewear: ["None", "RoundGlasses", "SquareGlasses", "Shades"],
+  facialHair: ["None", "Moustache", "Stubble", "Beard"],
+  upper: ["Jacket", "Hoodie", "Tee", "Polo", "Coat", "Cardigan", "Striped"],
+  shoulder: ["Rounded", "Square", "Sloped", "Padded"],
+  sleeve: ["Long", "Rolled", "Short", "Sleeveless"],
+  handStyle: ["Cartoon4", "Cartoon5", "Mitten", "InkBall"],
+  defaultHandL: ["Relaxed", "Open", "Point", "Fist", "Grip", "Peace", "ThumbsUp", "Wave"],
+  defaultHandR: ["Relaxed", "Open", "Point", "Fist", "Grip", "Peace", "ThumbsUp", "Wave"],
+  lower: ["Pants", "Shorts", "Cargo", "Joggers", "Skirt"],
+  shoes: ["Sneakers", "Boots", "Loafers", "Sandals", "Barefoot"],
+  face: ["content", "grin", "happy", "smug", "shock", "nervous", "suspicious", "wink", "angry", "sad", "wince"]
+};
+
+const PRESETS = {
+  max: {
+    name: "max_rig", scale: 1.0, torsoH: 186, shoulderW: 64, waistW: 58, hipW: 66, legLen: 250, armLen: 195,
+    headShape: "Round", skin: "#fcf1de", hair: "Quiff", hairCol: "#b4552a", hairDark: "#6e2f18", hairHi: "#d9783a",
+    eyewear: "RoundGlasses", eyewearCol: "#202430", facialHair: "None",
+    upper: "Jacket", shoulder: "Rounded", sleeve: "Long", topCol: "#1fa5a1", topShade: "#0e6468", topAccent: "#f7efdd", trimCol: "#f08a3c",
+    handStyle: "Cartoon4", defaultHandL: "ThumbsUp", defaultHandR: "Point",
+    lower: "Pants", lowerCol: "#2e3550", lowerShade: "#1d2236", beltCol: "#4a3222",
+    shoes: "Sneakers", shoeCol: "#d94534", soleCol: "#f4efe2", sockCol: "#f5f0e6",
+    face: "grin", yaw: 0, tilt: 0, lean: 0, squat: 0, raiseL: 0.45, raiseR: 0.65
+  },
+  ivy: {
+    name: "ivy_rig", scale: 0.96, torsoH: 190, shoulderW: 54, waistW: 48, hipW: 68, legLen: 242, armLen: 188,
+    headShape: "Oval", skin: "#fcf1de", hair: "Bob", hairCol: "#3f3552", hairDark: "#231c33", hairHi: "#6a5c8c",
+    eyewear: "None", eyewearCol: "#202430", facialHair: "None",
+    upper: "Coat", shoulder: "Sloped", sleeve: "Rolled", topCol: "#e8625a", topShade: "#a23934", topAccent: "#f7efdd", trimCol: "#f6dfb4",
+    handStyle: "Cartoon5", defaultHandL: "Peace", defaultHandR: "Wave",
+    lower: "Skirt", lowerCol: "#3c3b52", lowerShade: "#272638", beltCol: "#4a3222",
+    shoes: "Boots", shoeCol: "#5a392c", soleCol: "#f4efe2", sockCol: "#f5f0e6",
+    face: "wink", yaw: -0.06, tilt: -3, lean: 0, squat: 0, raiseL: 0.65, raiseR: 0.72
+  },
+  gus: {
+    name: "gus_rig", scale: 0.94, torsoH: 190, shoulderW: 70, waistW: 76, hipW: 78, legLen: 226, armLen: 188,
+    headShape: "Pear", skin: "#fcf1de", hair: "Buzz", hairCol: "#dcd8de", hairDark: "#a49dab", hairHi: "#efefef",
+    eyewear: "None", eyewearCol: "#202430", facialHair: "Moustache",
+    upper: "Cardigan", shoulder: "Padded", sleeve: "Rolled", topCol: "#dfa632", topShade: "#9d6e14", topAccent: "#f7efdd", trimCol: "#7a4d24",
+    handStyle: "Mitten", defaultHandL: "Grip", defaultHandR: "Open",
+    lower: "Cargo", lowerCol: "#5a5343", lowerShade: "#3b362b", beltCol: "#4a3222",
+    shoes: "Loafers", shoeCol: "#6b4228", soleCol: "#e8e0cf", sockCol: "#f5f0e6",
+    face: "content", yaw: 0.08, tilt: 2, lean: 0, squat: 0, raiseL: 0.15, raiseR: 0.35
+  },
+  leo: {
+    name: "leo_rig", scale: 1.0, torsoH: 186, shoulderW: 64, waistW: 58, hipW: 66, legLen: 252, armLen: 195,
+    headShape: "Round", skin: "#fcf1de", hair: "Curls", hairCol: "#4c352c", hairDark: "#2a1b18", hairHi: "#775243",
+    eyewear: "None", eyewearCol: "#202430", facialHair: "None",
+    upper: "Striped", shoulder: "Square", sleeve: "Short", topCol: "#f3ead8", topShade: "#2f4a86", topAccent: "#f7efdd", trimCol: "#2f4a86",
+    handStyle: "Cartoon4", defaultHandL: "Wave", defaultHandR: "Relaxed",
+    lower: "Shorts", lowerCol: "#3a4f78", lowerShade: "#253452", beltCol: "#4a3222",
+    shoes: "Sandals", shoeCol: "#8a5a32", soleCol: "#e8dfd0", sockCol: "#f5f0e6",
+    face: "happy", yaw: 0, tilt: 0, lean: 0, squat: 0, raiseL: 0.85, raiseR: 0.1
+  },
+  builder: {
+    name: "builder_rig", scale: 1.02, torsoH: 186, shoulderW: 72, waistW: 62, hipW: 68, legLen: 250, armLen: 200,
+    headShape: "Square", skin: "#fcf1de", hair: "Spiky", hairCol: "#2e2420", hairDark: "#181210", hairHi: "#5e463a",
+    eyewear: "Shades", eyewearCol: "#202430", facialHair: "None",
+    upper: "Hoodie", shoulder: "Square", sleeve: "Sleeveless", topCol: "#f08a3c", topShade: "#b85c1e", topAccent: "#f7efdd", trimCol: "#f7efdd",
+    handStyle: "Cartoon5", defaultHandL: "Open", defaultHandR: "Fist",
+    lower: "Joggers", lowerCol: "#353c4a", lowerShade: "#222732", beltCol: "#4a3222",
+    shoes: "Boots", shoeCol: "#d99b26", soleCol: "#2b2f38", sockCol: "#f5f0e6",
+    face: "grin", yaw: 0, tilt: 0, lean: 0, squat: 0, raiseL: 0.72, raiseR: 0.48
+  }
+};
+
+let state = { ...PRESETS.max };
+let walkOn = false, talkOn = false, sweatOn = false, guidesOn = true;
+let blinkUntil = 0, popStart = -10;
+
+const cv = document.getElementById("cv");
+const ctx = cv.getContext("2d");
+
+function populateControls() {
+  for (const [id, opts] of Object.entries(ENUMS)) {
+    const sel = document.getElementById(id);
+    if (!sel) continue;
+    sel.innerHTML = opts.map(o => `<option value="${o}">${o}</option>`).join("");
+    sel.addEventListener("input", () => { state[id] = sel.value; updateCpp(); });
+  }
+  const fields = ["name", "scale", "shoulderW", "waistW", "hipW", "torsoH", "legLen", "armLen",
+    "skin", "hairCol", "hairDark", "hairHi", "yaw", "tilt", "lean", "squat",
+    "topCol", "topShade", "topAccent", "trimCol", "raiseL", "raiseR",
+    "lowerCol", "lowerShade", "beltCol", "shoeCol", "soleCol", "sockCol"];
+  for (const id of fields) {
+    const el = document.getElementById(id);
+    el.addEventListener("input", () => {
+      state[id] = el.type === "range" ? parseFloat(el.value) : el.value;
+      const v = document.getElementById("v_" + id);
+      if (v) v.textContent = el.value;
+      updateCpp();
+    });
+  }
+}
+
+function syncUI() {
+  for (const [k, v] of Object.entries(state)) {
+    const el = document.getElementById(k);
+    if (el) el.value = v;
+    const lbl = document.getElementById("v_" + k);
+    if (lbl) lbl.textContent = typeof v === "number" ? Number(v.toFixed(2)) : v;
+  }
+  updateCpp();
+}
+
+function updateCpp() {
+  const s = state;
+  const cpp = `studio::rig::RigSpec ${s.name.replace(/[^a-zA-Z0-9_]/g, "_") || "custom"}Spec() {
+  studio::rig::RigSpec r;
+  r.name = "${s.name}";
+  r.scale = ${s.scale};
+  r.torsoH = ${s.torsoH}; r.shoulderW = ${s.shoulderW}; r.waistW = ${s.waistW}; r.hipW = ${s.hipW};
+  r.legLen = ${s.legLen}; r.armLen = ${s.armLen};
+  r.headShape = studio::rig::HeadShape::${s.headShape};
+  r.skin = "${s.skin}";
+  r.hair = studio::rig::HairStyle::${s.hair};
+  r.hairCol = "${s.hairCol}"; r.hairDark = "${s.hairDark}"; r.hairHi = "${s.hairHi}";
+  r.eyewear = studio::rig::Eyewear::${s.eyewear};
+  r.facialHair = studio::rig::FacialHair::${s.facialHair};
+  r.upper = studio::rig::UpperStyle::${s.upper};
+  r.shoulder = studio::rig::ShoulderStyle::${s.shoulder};
+  r.sleeve = studio::rig::SleeveStyle::${s.sleeve};
+  r.topCol = "${s.topCol}"; r.topShade = "${s.topShade}";
+  r.topAccent = "${s.topAccent}"; r.trimCol = "${s.trimCol}";
+  r.handStyle = studio::rig::HandStyle::${s.handStyle};
+  r.defaultHandL = studio::rig::HandPose::${s.defaultHandL};
+  r.defaultHandR = studio::rig::HandPose::${s.defaultHandR};
+  r.lower = studio::rig::LowerStyle::${s.lower};
+  r.lowerCol = "${s.lowerCol}"; r.lowerShade = "${s.lowerShade}"; r.beltCol = "${s.beltCol}";
+  r.shoes = studio::rig::ShoeStyle::${s.shoes};
+  r.shoeCol = "${s.shoeCol}"; r.soleCol = "${s.soleCol}"; r.sockCol = "${s.sockCol}";
+  return r;
+}`;
+  document.getElementById("cppOut").textContent = cpp;
+}
+
+// ================================================================ 2.5D Canvas Renderer
+const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+const rad = d => d * Math.PI / 180;
+
+function roundRectPath(x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.roundRect(x, y, w, h, r);
+}
+function inkLine(ax, ay, bx, by, col, w) {
+  ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by);
+  ctx.strokeStyle = col; ctx.lineWidth = w; ctx.lineCap = "round"; ctx.lineJoin = "round"; ctx.stroke();
+}
+function filledCircle(x, y, r, fill, stroke = INK, sw = 0) {
+  ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2);
+  ctx.fillStyle = fill; ctx.fill();
+  if (sw > 0) { ctx.strokeStyle = stroke; ctx.lineWidth = sw; ctx.stroke(); }
+}
+function filledEllipse(x, y, rx, ry, rot, fill, stroke = INK, sw = 0) {
+  ctx.beginPath(); ctx.ellipse(x, y, rx, ry, rot, 0, Math.PI * 2);
+  ctx.fillStyle = fill; ctx.fill();
+  if (sw > 0) { ctx.strokeStyle = stroke; ctx.lineWidth = sw; ctx.stroke(); }
+}
+function solveIK(root, target, l1, l2, bend) {
+  const dx = target.x - root.x, dy = target.y - root.y;
+  const dist = clamp(Math.hypot(dx, dy), Math.abs(l1 - l2) + 2, l1 + l2 - 1);
+  const base = Math.atan2(dy, dx);
+  const cosA = clamp((l1 * l1 + dist * dist - l2 * l2) / (2 * l1 * dist), -1, 1);
+  const ang = base + bend * Math.acos(cosA);
+  return { x: root.x + Math.cos(ang) * l1, y: root.y + Math.sin(ang) * l1 };
+}
+function drawCapsule(a, b, w0, w1, fill, shade, inkW = 7.5) {
+  const dx = b.x - a.x, dy = b.y - a.y, l = Math.max(1, Math.hypot(dx, dy));
+  const nx = -dy / l, ny = dx / l;
+  const poly = ex => {
+    ctx.beginPath();
+    ctx.moveTo(a.x + nx * (w0 + ex), a.y + ny * (w0 + ex));
+    ctx.lineTo(b.x + nx * (w1 + ex), b.y + ny * (w1 + ex));
+    ctx.lineTo(b.x - nx * (w1 + ex), b.y - ny * (w1 + ex));
+    ctx.lineTo(a.x - nx * (w0 + ex), a.y - ny * (w0 + ex));
+    ctx.closePath();
+  };
+  ctx.save(); ctx.translate(3.5, 4.5);
+  filledCircle(a.x, a.y, w0 + inkW * 0.55, INK); filledCircle(b.x, b.y, w1 + inkW * 0.55, INK);
+  poly(inkW * 0.55); ctx.fillStyle = INK; ctx.fill(); ctx.restore();
+  filledCircle(a.x, a.y, w0 + inkW * 0.5, INK); filledCircle(b.x, b.y, w1 + inkW * 0.5, INK);
+  poly(inkW * 0.5); ctx.fillStyle = INK; ctx.fill();
+  filledCircle(a.x, a.y, w0, fill); filledCircle(b.x, b.y, w1, fill);
+  poly(0); ctx.fillStyle = fill; ctx.fill();
+  if (shade) {
+    ctx.beginPath();
+    ctx.moveTo(a.x - nx * w0 * 0.2, a.y - ny * w0 * 0.2);
+    ctx.lineTo(b.x - nx * w1 * 0.2, b.y - ny * w1 * 0.2);
+    ctx.lineTo(b.x - nx * w1 * 0.9, b.y - ny * w1 * 0.9);
+    ctx.lineTo(a.x - nx * w0 * 0.9, a.y - ny * w0 * 0.9);
+    ctx.closePath(); ctx.fillStyle = shade; ctx.fill();
+  }
+}
+
+function drawHand(wr, ang, sideSign, style, pose, skin) {
+  if (style === "InkBall") { filledCircle(wr.x, wr.y, 13.5, INK); return; }
+  ctx.save(); ctx.translate(wr.x, wr.y); ctx.rotate(ang); ctx.scale(1, sideSign);
+  const palmR = style === "Mitten" ? 14.5 : 13.0;
+  const finger = (x0, y0, len, w, a) => {
+    ctx.save(); ctx.translate(x0, y0); ctx.rotate(a);
+    roundRectPath(-w, -w * 0.65, len + w * 2, w * 1.3, w * 0.65); ctx.fillStyle = INK; ctx.fill();
+    roundRectPath(-w * 0.45, -w * 0.35, len + w * 0.9, w * 0.7, w * 0.35); ctx.fillStyle = skin; ctx.fill();
+    ctx.restore();
+  };
+  if (style === "Mitten") {
+    filledEllipse(10, 0, palmR + 4, palmR - 1, 0, INK);
+    filledEllipse(10, 0, palmR, palmR - 4.5, 0, skin);
+    finger(3, -10, 12, 6.2, -0.75);
+    if (pose === "Point") finger(16, -2, 16, 4.8, 0);
+    if (pose === "ThumbsUp") finger(4, -14, 15, 5.4, -1.45);
+    ctx.restore(); return;
+  }
+  const count = style === "Cartoon5" ? 4 : 3;
+  const start = count === 4 ? -9 : -7.5, step = count === 4 ? 6 : 7.5;
+  filledEllipse(9.5, 0.5, palmR + 3.8, palmR + 2.2, 0, INK);
+  filledEllipse(9.5, 0.5, palmR - 0.5, palmR - 2.0, 0, skin);
+  if (pose === "Open" || pose === "Wave") {
+    for (let i = 0; i < count; i++) { const fy = start + i * step; finger(16, fy, i === 1 ? 17.5 : i === count - 1 ? 13 : 15.5, 4.6, (fy / 14) * 0.42); }
+    finger(6, -11, 13.5, 5.0, -0.92);
+  } else if (pose === "Point") {
+    for (let i = 1; i < count; i++) finger(12, start + i * step, 6.5, 4.6, 0.25);
+    finger(17, -5.5, 19.5, 4.7, -0.08); finger(7, -10.5, 10.5, 4.8, -0.55);
+  } else if (pose === "Peace") {
+    finger(17, -6.5, 18.5, 4.6, -0.26); finger(17, 0.5, 18.0, 4.6, 0.24);
+    for (let i = 2; i < count; i++) finger(12, start + i * step, 6.0, 4.5, 0.3);
+    finger(7, -9.5, 10.0, 4.7, -0.45);
+  } else if (pose === "ThumbsUp") {
+    for (let i = 0; i < count; i++) finger(13, start + i * step, 6.0, 4.7, 0.15);
+    finger(6, -13, 16.5, 5.2, -1.45);
+  } else if (pose === "Fist" || pose === "Grip") {
+    for (let i = 0; i < count; i++) {
+      const fy = start + i * step;
+      filledEllipse(16.5, fy, 6.2, 4.6, 0, INK); filledEllipse(16.5, fy, 3.6, 2.3, 0, skin);
+    }
+    finger(7, -9.5, 11.5, 4.8, -0.22);
+    if (pose === "Grip") inkLine(11, -6, 11, 7, "#9c7260", 1.8);
+  } else {
+    for (let i = 0; i < count; i++) { const fy = start + i * step; finger(15, fy, 11.5 + (i === 1 ? 2.5 : 0), 4.6, 0.18 + i * 0.08); }
+    finger(6, -10.5, 11.5, 4.9, -0.68);
+  }
+  inkLine(8, -2, 13, 5, "rgba(120,82,70,0.45)", 1.7);
+  ctx.restore();
+}
+
+function drawShoe(ank, facingSign, s) {
+  ctx.save(); ctx.translate(ank.x, ank.y); ctx.scale(facingSign, 1);
+  if (s.shoes === "Barefoot") {
+    roundRectPath(-14, -4, 48, 22, 10); ctx.fillStyle = INK; ctx.fill();
+    roundRectPath(-10, -1, 40, 16, 8); ctx.fillStyle = s.skin; ctx.fill();
+    for (let i = 0; i < 3; i++) inkLine(22 + i * 4.5, 6, 22 + i * 4.5, 13, "rgba(120,82,70,0.5)", 1.6);
+  } else if (s.shoes === "Sandals") {
+    roundRectPath(-14, -2, 48, 19, 9); ctx.fillStyle = INK; ctx.fill();
+    roundRectPath(-10, 1, 40, 13, 7); ctx.fillStyle = s.skin; ctx.fill();
+    roundRectPath(-16, 12, 54, 10, 4); ctx.fillStyle = INK; ctx.fill();
+    roundRectPath(-13, 14, 48, 6, 3); ctx.fillStyle = s.soleCol; ctx.fill();
+    inkLine(-4, 0, -2, 14, s.shoeCol, 6.5); inkLine(16, 1, 20, 14, s.shoeCol, 6.5);
+  } else if (s.shoes === "Boots") {
+    roundRectPath(-18, -28, 34, 42, 6); ctx.fillStyle = INK; ctx.fill();
+    roundRectPath(-20, -4, 60, 28, 11); ctx.fillStyle = INK; ctx.fill();
+    roundRectPath(-13, -24, 24, 34, 4); ctx.fillStyle = s.shoeCol; ctx.fill();
+    roundRectPath(-15, -1, 50, 20, 8); ctx.fillStyle = s.shoeCol; ctx.fill();
+    roundRectPath(-18, 15, 56, 12, 4); ctx.fillStyle = INK; ctx.fill();
+    roundRectPath(-14, 17, 48, 7, 3); ctx.fillStyle = s.soleCol; ctx.fill();
+    for (let i = 0; i < 3; i++) inkLine(4, -14 + i * 7, 14, -14 + i * 7, s.soleCol, 2.5);
+  } else if (s.shoes === "Loafers") {
+    roundRectPath(-11, -18, 22, 18, 4); ctx.fillStyle = INK; ctx.fill();
+    roundRectPath(-7.5, -15, 15, 14, 3); ctx.fillStyle = s.sockCol; ctx.fill();
+    roundRectPath(-18, -4, 58, 24, 10); ctx.fillStyle = INK; ctx.fill();
+    roundRectPath(-14, 0, 50, 16, 8); ctx.fillStyle = s.shoeCol; ctx.fill();
+    roundRectPath(-16, 14, 54, 8, 3); ctx.fillStyle = s.soleCol; ctx.fill();
+    inkLine(8, 2, 22, 2, "#221c20", 4.2);
+  } else {
+    roundRectPath(-11, -18, 22, 18, 4); ctx.fillStyle = INK; ctx.fill();
+    roundRectPath(-7.5, -15, 15, 14, 3); ctx.fillStyle = s.sockCol; ctx.fill();
+    roundRectPath(-19, -8, 60, 31, 12); ctx.fillStyle = INK; ctx.fill();
+    roundRectPath(-14, -4, 50, 20, 9); ctx.fillStyle = s.shoeCol; ctx.fill();
+    roundRectPath(-17, 13, 56, 10, 4); ctx.fillStyle = INK; ctx.fill();
+    roundRectPath(-14, 15, 50, 6, 3); ctx.fillStyle = s.soleCol; ctx.fill();
+    filledEllipse(31, 11, 9, 7, 0, s.soleCol);
+    inkLine(4, 12, 16, 2, s.soleCol, 4);
+    inkLine(8, -2, 18, 2, s.soleCol, 2.2);
+    inkLine(13, 1, 22, 5, s.soleCol, 2.2);
+  }
+  ctx.restore();
+}
+
+function drawScene(ts) {
+  const t = ts * 0.001;
+  const s = state;
+  ctx.clearRect(0, 0, cv.width, cv.height);
+
+  // Subtle street horizon & caption band guide
+  if (guidesOn) {
+    ctx.fillStyle = "rgba(255,255,255,0.10)";
+    ctx.fillRect(0, cv.height * 0.62, cv.width, cv.height * 0.16);
+    ctx.strokeStyle = "rgba(60,192,184,0.45)";
+    ctx.setLineDash([6, 6]);
+    ctx.beginPath(); ctx.moveTo(0, cv.height * 0.62); ctx.lineTo(cv.width, cv.height * 0.62);
+    ctx.moveTo(0, cv.height * 0.78); ctx.lineTo(cv.width, cv.height * 0.78); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = "rgba(18,32,48,0.65)";
+    ctx.font = "600 10px sans-serif";
+    ctx.fillText("CAPTION BAND (62–78%)", 12, cv.height * 0.642);
+  }
+
+  const footY = cv.height * 0.86;
+  const cx = cv.width * 0.5;
+  const scalePx = 0.84 * s.scale;
+
+  // Ground contact shadow
+  filledEllipse(cx, footY + 6, 86 * s.scale, 18 * s.scale, 0, "rgba(42,53,82,0.32)");
+
+  const dtPop = t - popStart;
+  const pop = dtPop >= 0 && dtPop < 1.2 ? Math.exp(-7 * dtPop) * Math.sin(18 * dtPop) : 0;
+  const breath = Math.sin(t * 2.8) * 2.6;
+  const walkPhase = t * 7.5;
+  const strideX = walkOn ? Math.sin(walkPhase) * 48 : 0;
+  const liftL = walkOn ? Math.max(0, Math.cos(walkPhase)) * 22 : 0;
+  const liftR = walkOn ? Math.max(0, -Math.cos(walkPhase)) * 22 : 0;
+
+  ctx.save();
+  ctx.translate(cx, footY);
+  ctx.scale(scalePx, scalePx);
+
+  const ankleY = -22;
+  const hipY = ankleY - s.legLen * (1 - 0.18 * s.squat);
+  const neckY = hipY - s.torsoH + breath - pop * 18;
+  const headC = { x: Math.sin(rad(s.lean)) * 18, y: neckY - HEAD_R * 0.96 };
+
+  // Legs (outward IK bend: +1 left, -1 right in canvas y-down space)
+  const hipOffX = s.hipW * 0.48;
+  const hipL = { x: -hipOffX, y: hipY + 10 }, hipR = { x: hipOffX, y: hipY + 10 };
+  const ankL = { x: -hipOffX - 10 + strideX, y: ankleY - liftL };
+  const ankR = { x: hipOffX + 10 - strideX, y: ankleY - liftR };
+  const segL = Math.max(s.legLen * 0.502, Math.hypot(ankL.x - hipL.x, ankL.y - hipL.y) * 0.502);
+  const segR = Math.max(s.legLen * 0.502, Math.hypot(ankR.x - hipR.x, ankR.y - hipR.y) * 0.502);
+  const kneeL = solveIK(hipL, ankL, segL, segL, 1);
+  const kneeR = solveIK(hipR, ankR, segR, segR, -1);
+
+  const drawLeg = (hip, knee, ank, sign) => {
+    if (s.lower === "Shorts" || s.lower === "Skirt") {
+      drawCapsule(knee, ank, 11.5, 9.5, s.skin, "rgba(170,150,145,0.25)", 7.5);
+      if (s.lower === "Shorts") drawCapsule(hip, knee, 22, 20, s.lowerCol, s.lowerShade, 8);
+      else drawCapsule(hip, knee, 13, 11.5, s.skin, "rgba(170,150,145,0.25)", 7.5);
+    } else {
+      const wT = s.lower === "Cargo" ? 24 : s.lower === "Joggers" ? 21 : 19.5;
+      const wB = s.lower === "Joggers" ? 12.5 : s.lower === "Cargo" ? 20 : 16.5;
+      drawCapsule(hip, knee, wT, (wT + wB) * 0.5, s.lowerCol, s.lowerShade, 8.5);
+      drawCapsule(knee, ank, (wT + wB) * 0.5, wB, s.lowerCol, s.lowerShade, 8.5);
+      if (s.lower === "Cargo") {
+        ctx.fillStyle = s.lowerShade; ctx.fillRect(knee.x - 12, (hip.y + knee.y) * 0.5, 24, 28);
+        ctx.strokeStyle = INK; ctx.lineWidth = 3; ctx.strokeRect(knee.x - 12, (hip.y + knee.y) * 0.5, 24, 28);
+      }
+      if (s.lower === "Joggers") inkLine(ank.x - 13, ank.y - 6, ank.x + 13, ank.y - 6, s.lowerShade, 7);
+    }
+    drawShoe(ank, sign, s);
+  };
+  drawLeg(hipL, kneeL, ankL, -1);
+  drawLeg(hipR, kneeR, ankR, 1);
+
+  if (s.lower === "Skirt") {
+    ctx.beginPath();
+    ctx.moveTo(-s.hipW + 2, hipY + 8); ctx.lineTo(s.hipW - 2, hipY + 8);
+    ctx.lineTo(s.hipW + 34, hipY + s.legLen * 0.56);
+    ctx.quadraticCurveTo(0, hipY + s.legLen * 0.62, -s.hipW - 34, hipY + s.legLen * 0.56);
+    ctx.closePath(); ctx.strokeStyle = INK; ctx.lineWidth = 11; ctx.lineJoin = "round"; ctx.stroke();
+    ctx.fillStyle = s.lowerCol; ctx.fill();
+    for (let i = -2; i <= 2; i++) inkLine(i * 20, hipY + 14, i * 29, hipY + s.legLen * 0.54, s.lowerShade, 3);
+  }
+
+  // Torso
+  ctx.save(); ctx.translate(0, hipY); ctx.rotate(rad(s.lean)); ctx.translate(0, -hipY);
+  const shW = s.shoulderW, wW = s.waistW, hW = s.hipW, shift = clamp(s.yaw, -1, 1) * 26;
+  const capLift = s.shoulder === "Padded" ? -12 : s.shoulder === "Square" ? -6 : s.shoulder === "Sloped" ? 10 : 0;
+  const capOut = s.shoulder === "Padded" ? 12 : s.shoulder === "Square" ? 8 : 0;
+  const torsoPath = () => {
+    ctx.beginPath();
+    ctx.moveTo(-shW - capOut, neckY + 12 + capLift);
+    ctx.quadraticCurveTo(0, neckY - 12, shW + capOut, neckY + 12 + capLift);
+    ctx.lineTo(wW, (neckY + hipY) * 0.56);
+    ctx.lineTo(hW, hipY + 14);
+    ctx.quadraticCurveTo(0, hipY + 26, -hW, hipY + 14);
+    ctx.lineTo(-wW, (neckY + hipY) * 0.56);
+    ctx.closePath();
+  };
+  ctx.save(); ctx.translate(5.5, 6.5); torsoPath(); ctx.fillStyle = INK; ctx.fill(); ctx.restore();
+  torsoPath(); ctx.strokeStyle = INK; ctx.lineWidth = 12; ctx.lineJoin = "round"; ctx.stroke();
+  ctx.fillStyle = s.topCol; ctx.fill();
+  ctx.save(); torsoPath(); ctx.clip();
+  const tg = ctx.createLinearGradient(-hW, 0, hW + 10, 0);
+  tg.addColorStop(0, "rgba(255,248,230,0.16)"); tg.addColorStop(0.55, "rgba(255,248,230,0)");
+  tg.addColorStop(0.75, "rgba(42,56,102,0.28)"); tg.addColorStop(1, "rgba(28,38,74,0.48)");
+  ctx.fillStyle = tg; ctx.fillRect(-hW - 30, neckY - 30, (hW + 30) * 2, hipY - neckY + 80);
+  if (["Jacket", "Hoodie", "Cardigan"].includes(s.upper)) {
+    ctx.fillStyle = s.topShade; ctx.fillRect(-hW - 20, hipY - 12, (hW + 20) * 2, 42);
+    inkLine(-hW - 10, hipY - 12, hW + 10, hipY - 12, INK, 3);
+  }
+  if (s.upper === "Jacket") {
+    ctx.beginPath(); ctx.moveTo(shift - 22, neckY - 16); ctx.lineTo(shift + 22, neckY - 16); ctx.lineTo(shift, neckY + 56); ctx.closePath();
+    ctx.fillStyle = s.topAccent; ctx.fill();
+    inkLine(shift, neckY + 54, shift, hipY + 20, INK, 5);
+    inkLine(shift + 5, neckY + 62, shift + 5, neckY + 76, s.trimCol, 4.2);
+    inkLine(shift - 26, neckY + 4, -shW, neckY + 58, s.topShade, 2.6);
+    inkLine(shift + 26, neckY + 4, shW, neckY + 58, s.topShade, 2.6);
+    inkLine(shift + 20, neckY + 64, shift + 42, neckY + 60, INK, 3.4);
+  } else if (s.upper === "Hoodie") {
+    roundRectPath(shift - 34, hipY - 58, 68, 38, 8); ctx.fillStyle = s.topShade; ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 3; ctx.stroke();
+    inkLine(shift - 12, neckY + 8, shift - 14, neckY + 52, s.topAccent, 4);
+    inkLine(shift + 12, neckY + 8, shift + 14, neckY + 52, s.topAccent, 4);
+  } else if (s.upper === "Striped") {
+    for (let y = neckY + 32; y < hipY + 8; y += 26) { ctx.fillStyle = s.topShade; ctx.fillRect(-hW - 20, y, (hW + 20) * 2, 11); }
+  } else if (s.upper === "Coat") {
+    inkLine(shift + 6, neckY + 22, shift + 8, hipY + 26, INK, 3.5);
+    for (let i = 0; i < 3; i++) {
+      filledCircle(shift - 12, neckY + 62 + i * 32, 4.5, s.trimCol, INK, 2);
+      filledCircle(shift + 18, neckY + 62 + i * 32, 4.5, s.trimCol, INK, 2);
+    }
+  } else if (s.upper === "Polo") {
+    roundRectPath(shift - 10, neckY + 2, 20, 44, 4); ctx.fillStyle = s.topAccent; ctx.fill();
+    filledCircle(shift, neckY + 18, 3.5, INK); filledCircle(shift, neckY + 34, 3.5, INK);
+  } else if (s.upper === "Cardigan") {
+    ctx.beginPath(); ctx.moveTo(shift - 24, neckY - 12); ctx.lineTo(shift + 24, neckY - 12); ctx.lineTo(shift, neckY + 82); ctx.closePath();
+    ctx.fillStyle = s.topAccent; ctx.fill();
+    for (let i = 0; i < 3; i++) filledCircle(shift, neckY + 96 + i * 24, 4.8, s.trimCol, INK, 2);
+  } else {
+    ctx.beginPath(); ctx.arc(shift, neckY + 2, 26, 0.15, Math.PI - 0.15);
+    ctx.strokeStyle = s.topAccent; ctx.lineWidth = 7; ctx.stroke();
+  }
+  ctx.restore();
+  if (s.shoulder === "Padded") {
+    filledEllipse(-shW - 2, neckY + 14, 18, 12, -0.25, s.topShade, INK, 3.5);
+    filledEllipse(shW + 2, neckY + 14, 18, 12, 0.25, s.topShade, INK, 3.5);
+  }
+  ctx.fillStyle = s.beltCol; ctx.fillRect(-hW + 2, hipY + 4, (hW - 2) * 2, 13);
+  ctx.strokeStyle = INK; ctx.lineWidth = 3; ctx.strokeRect(-hW + 2, hipY + 4, (hW - 2) * 2, 13);
+  ctx.fillStyle = "#e5be54"; ctx.fillRect(shift - 10, hipY + 3, 20, 15); ctx.strokeRect(shift - 10, hipY + 3, 20, 15);
+
+  // Arms & Hands
+  const shL = { x: -shW, y: neckY + 26 }, shR = { x: shW, y: neckY + 26 };
+  const swing = walkOn ? Math.sin(walkPhase) * 38 : 0;
+  const wave = (s.defaultHandL === "Wave" ? Math.sin(t * 7) * 14 : 0);
+  const tL = { x: -shW - 42 - s.raiseL * 24 + wave, y: hipY + 16 - swing - s.raiseL * 195 };
+  const tR = { x: shW + 42 + s.raiseR * 24, y: hipY + 16 + swing - s.raiseR * 195 };
+  const aSeg = s.armLen * 0.5;
+  const elL = solveIK(shL, tL, aSeg, aSeg, 1);
+  const elR = solveIK(shR, tR, aSeg, aSeg, -1);
+
+  const drawArm = (sh, el, wr, sideSign, pose) => {
+    const uCol = s.sleeve === "Sleeveless" ? s.skin : s.topCol;
+    const uSh = s.sleeve === "Sleeveless" ? "rgba(170,150,145,0.2)" : s.topShade;
+    const fCol = s.sleeve === "Long" ? s.topCol : s.skin;
+    const fSh = s.sleeve === "Long" ? s.topShade : "rgba(170,150,145,0.2)";
+    drawCapsule(sh, el, s.sleeve === "Sleeveless" ? 11 : 15, s.sleeve === "Sleeveless" ? 9.5 : 13.5, uCol, uSh, 7.5);
+    drawCapsule(el, wr, s.sleeve === "Long" ? 13.5 : 10.5, 9.5, fCol, fSh, 7.5);
+    if (s.sleeve === "Rolled") filledEllipse(el.x, el.y, 16, 9.5, 0, s.topAccent, INK, 3.6);
+    if (s.sleeve === "Short") {
+      const mx = sh.x + (el.x - sh.x) * 0.72, my = sh.y + (el.y - sh.y) * 0.72;
+      filledEllipse(mx, my, 16, 7.5, Math.atan2(el.y - sh.y, el.x - sh.x) + Math.PI / 2, s.topShade, INK, 3.2);
+    }
+    drawHand(wr, Math.atan2(wr.y - el.y, wr.x - el.x), sideSign, s.handStyle, pose, s.skin);
+  };
+  drawArm(shL, elL, tL, -1, s.defaultHandL);
+  drawArm(shR, elR, tR, 1, s.defaultHandR);
+
+  // Head & Face
+  ctx.save(); ctx.translate(headC.x, headC.y); ctx.rotate(rad(s.tilt));
+  let rx = HEAD_R, ry = HEAD_R * 0.96;
+  if (s.headShape === "Oval") { rx *= 0.92; ry *= 1.08; }
+  if (s.headShape === "Pear") { rx *= 1.02; }
+  const headPath = () => {
+    if (s.headShape === "Square") roundRectPath(-rx, -ry, rx * 2, ry * 2, 34);
+    else if (s.headShape === "Pear") {
+      ctx.beginPath(); ctx.moveTo(0, -ry);
+      ctx.bezierCurveTo(rx * 0.85, -ry, rx * 0.95, 0, rx * 1.08, ry * 0.45);
+      ctx.quadraticCurveTo(rx * 0.8, ry, 0, ry);
+      ctx.quadraticCurveTo(-rx * 0.8, ry, -rx * 1.08, ry * 0.45);
+      ctx.bezierCurveTo(-rx * 0.95, 0, -rx * 0.85, -ry, 0, -ry); ctx.closePath();
+    } else { ctx.beginPath(); ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2); }
+  };
+  if (s.hair === "Bob") {
+    filledEllipse(-s.yaw * 10, 12, rx + 20, ry + 14, 0, INK);
+    filledEllipse(-s.yaw * 10, 12, rx + 12, ry + 6, 0, s.hairDark);
+  } else if (s.hair === "Ponytail") {
+    const px = -s.yaw * 20 + (s.yaw >= 0 ? -rx - 18 : rx + 18);
+    filledEllipse(px, -10, 32, 48, s.yaw >= 0 ? -0.35 : 0.35, INK);
+    filledEllipse(px, -10, 25, 40, s.yaw >= 0 ? -0.35 : 0.35, s.hairCol);
+  }
+  filledEllipse(-rx - 2, 6, 16, 20, 0, INK); filledEllipse(-rx - 2, 6, 10, 14, 0, s.skin);
+  filledEllipse(rx + 2, 6, 16, 20, 0, INK); filledEllipse(rx + 2, 6, 10, 14, 0, s.skin);
+  ctx.save(); ctx.translate(6, 7); headPath(); ctx.fillStyle = INK; ctx.fill(); ctx.restore();
+  headPath(); ctx.strokeStyle = INK; ctx.lineWidth = 12; ctx.stroke(); ctx.fillStyle = s.skin; ctx.fill();
+  ctx.save(); headPath(); ctx.clip();
+  const hg = ctx.createRadialGradient(-34, -30, 56, -34, -30, 150);
+  hg.addColorStop(0, "rgba(180,192,235,0)"); hg.addColorStop(0.65, "rgba(165,180,228,0.18)"); hg.addColorStop(1, "rgba(130,148,210,0.48)");
+  ctx.fillStyle = hg; ctx.fillRect(-rx - 20, -ry - 20, (rx + 20) * 2, (ry + 20) * 2); ctx.restore();
+
+  if (s.hair !== "Bald") {
+    const fx = s.yaw * 14;
+    if (s.hair === "Quiff") {
+      filledEllipse(fx + 4, -ry + 12, rx * 0.98, 44, -0.08, INK);
+      filledEllipse(fx + 12, -ry - 8, 56, 36, -0.25, INK);
+      filledEllipse(fx + 4, -ry + 12, rx * 0.92, 37, -0.08, s.hairCol);
+      filledEllipse(fx + 12, -ry - 8, 49, 29, -0.25, s.hairCol);
+      filledEllipse(fx - 4, -ry - 14, 28, 12, -0.22, s.hairHi);
+    } else if (s.hair === "Spiky") {
+      for (let i = -2; i <= 2; i++) {
+        ctx.beginPath(); ctx.moveTo(fx + i * 28 - 22, -ry + 26);
+        ctx.lineTo(fx + i * 32, -ry - 28 - (i === 0 ? 14 : 0));
+        ctx.lineTo(fx + i * 28 + 22, -ry + 26); ctx.closePath();
+        ctx.strokeStyle = INK; ctx.lineWidth = 9; ctx.stroke(); ctx.fillStyle = s.hairCol; ctx.fill();
+      }
+    } else if (s.hair === "Curls") {
+      for (let i = -3; i <= 3; i++) {
+        filledCircle(fx + i * 26, -ry + 16 + Math.abs(i) * 5, 26, INK);
+        filledCircle(fx + i * 26, -ry + 16 + Math.abs(i) * 5, 20, s.hairCol);
+      }
+    } else if (s.hair === "Buzz") {
+      filledEllipse(fx, -ry + 22, rx * 0.92, 32, 0, s.hairDark);
+    } else {
+      roundRectPath(-rx - 2, -ry - 8, rx * 2 + 4, 62, 26); ctx.fillStyle = INK; ctx.fill();
+      roundRectPath(-rx + 5, -ry - 2, rx * 2 - 10, 50, 22); ctx.fillStyle = s.hairCol; ctx.fill();
+    }
+  }
+
+  const sx = s.yaw * 34, ex = 32, ey = 4;
+  filledEllipse(sx - 46, ey + 24, 15, 8, 0, "rgba(242,148,136,0.45)");
+  filledEllipse(sx + 46, ey + 24, 15, 8, 0, "rgba(242,148,136,0.45)");
+
+  const isBlink = t < blinkUntil;
+  const wide = s.face === "shock", squint = ["smug", "suspicious", "wince"].includes(s.face);
+  for (let i = 0; i < 2; i++) {
+    const sg = i === 0 ? -1 : 1, cxE = sx + sg * ex;
+    if (isBlink || (s.face === "wink" && i === 1)) {
+      inkLine(cxE - 13, ey, cxE + 13, ey + 2, INK, 5.2);
+    } else if (s.face === "wince") {
+      inkLine(cxE - 11, ey - 5, cxE + 8, ey + 1, INK, 4.8);
+      inkLine(cxE + 8, ey + 1, cxE - 11, ey + 7, INK, 4.8);
+    } else {
+      filledEllipse(cxE, ey, 12.5, wide ? 17 : squint ? 8.5 : 13.5, 0, "#ffffff", INK, 4);
+      filledCircle(cxE + s.yaw * 4, ey, wide ? 4.8 : 5.6, INK);
+      filledCircle(cxE + s.yaw * 4 - 2, ey - 2, 2, "#ffffff");
+    }
+  }
+  const bl = s.face === "shock" ? 12 : s.face === "suspicious" ? -6 : s.face === "angry" ? -6 : 0;
+  const br = s.face === "shock" ? 12 : s.face === "suspicious" ? 14 : s.face === "angry" ? -6 : 0;
+  inkLine(sx - ex - 16, ey - 24 - bl, sx - ex + 14, ey - 26 - bl + (s.face === "angry" ? 9 : 0), INK, 6.2);
+  inkLine(sx + ex - 14, ey - 26 - br + (s.face === "angry" ? 9 : 0), sx + ex + 16, ey - 24 - br, INK, 6.2);
+
+  if (s.eyewear === "RoundGlasses") {
+    filledCircle(sx - ex, ey, 22, "rgba(255,255,255,0.12)", s.eyewearCol, 4.6);
+    filledCircle(sx + ex, ey, 22, "rgba(255,255,255,0.12)", s.eyewearCol, 4.6);
+    inkLine(sx - 10, ey, sx + 10, ey, s.eyewearCol, 4);
+  } else if (s.eyewear === "SquareGlasses") {
+    for (const sg of [-1, 1]) { roundRectPath(sx + sg * ex - 22, ey - 16, 44, 32, 6); ctx.strokeStyle = s.eyewearCol; ctx.lineWidth = 4.8; ctx.stroke(); }
+    inkLine(sx - 10, ey - 2, sx + 10, ey - 2, s.eyewearCol, 4);
+  } else if (s.eyewear === "Shades") {
+    for (const sg of [-1, 1]) {
+      roundRectPath(sx + sg * ex - 25, ey - 15, 50, 30, 8); ctx.fillStyle = "#1a1e2a"; ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 4; ctx.stroke();
+      inkLine(sx + sg * ex - 14, ey - 6, sx + sg * ex - 2, ey + 6, "rgba(255,255,255,0.45)", 3.2);
+    }
+    inkLine(sx - 8, ey - 6, sx + 8, ey - 6, INK, 4.5);
+  }
+
+  if (s.facialHair === "Moustache") {
+    filledEllipse(sx - 16, ey + 34, 20, 8, -0.25, s.hairCol, INK, 3);
+    filledEllipse(sx + 16, ey + 34, 20, 8, 0.25, s.hairCol, INK, 3);
+  } else if (s.facialHair === "Beard") {
+    ctx.beginPath(); ctx.arc(sx, ey + 28, 48, 0.1, Math.PI - 0.1);
+    ctx.fillStyle = s.hairCol; ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 4; ctx.stroke();
+  } else if (s.facialHair === "Stubble") {
+    for (let i = -5; i <= 5; i++) filledCircle(sx + i * 7, ey + 44 + Math.abs(i) * 2, 1.8, "rgba(80,70,70,0.45)");
+  }
+
+  const my = ey + 44;
+  const talkOpen = talkOn ? (0.4 + 0.6 * Math.abs(Math.sin(t * 15))) : 0;
+  if (talkOpen > 0.45 || s.face === "shock") {
+    filledEllipse(sx, my, s.face === "shock" ? 18 : 22, s.face === "shock" ? 20 : 12 + talkOpen * 10, 0, "#5e1e26", INK, 4.2);
+  } else if (s.face === "grin" || s.face === "happy") {
+    ctx.beginPath(); ctx.arc(sx, my - 8, 22, 0.2, Math.PI - 0.2); ctx.fillStyle = "#fff"; ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 4.5; ctx.stroke();
+  } else if (["smug", "wink", "content"].includes(s.face)) {
+    ctx.beginPath(); ctx.moveTo(sx - 18, my - 2); ctx.quadraticCurveTo(sx + 2, my + 12, sx + 22, my - 8);
+    ctx.strokeStyle = INK; ctx.lineWidth = 5; ctx.lineCap = "round"; ctx.stroke();
+  } else if (["nervous", "sad", "wince"].includes(s.face)) {
+    ctx.beginPath(); ctx.moveTo(sx - 18, my + 6); ctx.quadraticCurveTo(sx, my - 10, sx + 18, my + 6);
+    ctx.strokeStyle = INK; ctx.lineWidth = 4.8; ctx.lineCap = "round"; ctx.stroke();
+  } else {
+    inkLine(sx - 16, my, sx + 16, my, INK, 4.8);
+  }
+  if (sweatOn) filledEllipse(rx - 18, -24 + (t * 28) % 26, 8, 13, 0.18, "#8fd6ff", INK, 2.8);
+
+  ctx.restore(); // head
+  ctx.restore(); // torso
+  ctx.restore(); // figure
+
+  requestAnimationFrame(drawScene);
+}
+
+// ================================================================ Buttons
+document.querySelectorAll("[data-preset]").forEach(btn => {
+  btn.addEventListener("click", () => { state = { ...PRESETS[btn.dataset.preset] }; syncUI(); });
+});
+document.getElementById("btnWalk").addEventListener("click", e => {
+  walkOn = !walkOn; e.target.textContent = `Walk Cycle: ${walkOn ? "ON" : "OFF"}`; e.target.classList.toggle("active", walkOn);
+});
+document.getElementById("btnTalk").addEventListener("click", e => {
+  talkOn = !talkOn; e.target.textContent = `Talk: ${talkOn ? "ON" : "OFF"}`; e.target.classList.toggle("active", talkOn);
+});
+document.getElementById("btnSweat").addEventListener("click", e => {
+  sweatOn = !sweatOn; e.target.textContent = `Sweat: ${sweatOn ? "ON" : "OFF"}`; e.target.classList.toggle("active", sweatOn);
+});
+document.getElementById("btnGrid").addEventListener("click", e => {
+  guidesOn = !guidesOn; e.target.textContent = `Guides: ${guidesOn ? "ON" : "OFF"}`; e.target.classList.toggle("active", guidesOn);
+});
+document.getElementById("btnBlink").addEventListener("click", () => { blinkUntil = performance.now() * 0.001 + 0.14; });
+document.getElementById("btnPop").addEventListener("click", () => { popStart = performance.now() * 0.001; });
+document.getElementById("btnRandom").addEventListener("click", () => {
+  const pick = arr => arr[Math.floor(Math.random() * arr.length)];
+  const cols = ["#1fa5a1", "#e8625a", "#dfa632", "#2e6fd6", "#f08a3c", "#6b4cb8", "#2fb36c", "#353c4a"];
+  state.headShape = pick(ENUMS.headShape); state.hair = pick(ENUMS.hair);
+  state.eyewear = pick(ENUMS.eyewear); state.facialHair = pick(ENUMS.facialHair);
+  state.upper = pick(ENUMS.upper); state.shoulder = pick(ENUMS.shoulder); state.sleeve = pick(ENUMS.sleeve);
+  state.handStyle = pick(ENUMS.handStyle); state.defaultHandL = pick(ENUMS.defaultHandL); state.defaultHandR = pick(ENUMS.defaultHandR);
+  state.lower = pick(ENUMS.lower); state.shoes = pick(ENUMS.shoes); state.face = pick(ENUMS.face);
+  state.topCol = pick(cols); state.shoeCol = pick(cols); state.lowerCol = pick(["#2e3550", "#3c3b52", "#5a5343", "#3a4f78", "#262b38"]);
+  syncUI();
+});
+document.getElementById("btnCopyCpp").addEventListener("click", async e => {
+  await navigator.clipboard.writeText(document.getElementById("cppOut").textContent);
+  e.target.textContent = "Copied!"; setTimeout(() => e.target.textContent = "Copy C++ RigSpec", 1200);
+});
+document.getElementById("btnDownloadJson").addEventListener("click", () => {
+  const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `${state.name || "rig"}.json`; a.click();
+});
+
+populateControls();
+syncUI();
+requestAnimationFrame(drawScene);
+</script>
+</body>
+</html>
