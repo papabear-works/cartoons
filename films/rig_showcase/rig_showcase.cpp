@@ -129,7 +129,10 @@ std::shared_ptr<World> kidsBabyShot() {
   auto kid = spawn(*w, presetKidRig(), {CX + 0.05, WALK_Y, CZ + 0.1});
   auto baby = spawn(*w, presetBabyRig(), {CX + 1.05, WALK_Y, CZ + 0.2});
 
-  adult->key({.t = 0, .dur = 0, .face = "grin", .pose = "handOnHip"}).live(*w);
+  adult->key({.t = 0, .dur = 0, .face = "grin", .pose = "handOnHip"})
+      .key({.t = 0.15, .dur = 0, .talk = "happy"})
+      .key({.t = 2.15, .dur = 0.1, .talk = "off", .face = "happy"})
+      .live(*w);
   kid->key({.t = 0, .dur = 0, .face = "grin", .pose = "wave"})
       .key({.t = 1.4, .dur = 0.25, .ease = "back", .pose = "armsUp", .face = "happy"})
       .live(*w);

@@ -265,6 +265,7 @@
         <div class="field"><label>Hair Dark</label><input id="hairDark" type="color" /></div>
         <div class="field"><label>Hair Highlight</label><input id="hairHi" type="color" /></div>
         <div class="field"><label>Expression</label><select id="face"></select></div>
+        <div class="field"><label>Talk Mood</label><select id="talkMood"></select></div>
         <div class="field"><label>Head Yaw <span id="v_yaw"></span></label><input id="yaw" type="range" min="-0.9" max="0.9" step="0.02" /></div>
         <div class="field"><label>Head Tilt <span id="v_tilt"></span></label><input id="tilt" type="range" min="-18" max="18" step="1" /></div>
         <div class="field"><label>Torso Lean <span id="v_lean"></span></label><input id="lean" type="range" min="-14" max="14" step="1" /></div>
@@ -341,6 +342,7 @@ const ENUMS = {
   shoes: ["Sneakers", "Boots", "Loafers", "Sandals", "Barefoot", "Booties"],
   pacifier: ["false", "true"],
   face: ["content", "grin", "happy", "smug", "shock", "nervous", "suspicious", "wink", "angry", "sad", "wince"],
+  talkMood: ["happy", "calm", "angry", "shout", "worried"],
   pose: ["custom", "relaxed", "hipsHands", "handOnHip", "armsUp", "wave", "point", "shrug", "slump", "think", "strut"]
 };
 
@@ -417,7 +419,7 @@ const PRESETS = {
   }
 };
 
-let state = { ...PRESETS.max };
+let state = { talkMood: "happy", ...PRESETS.max };
 let walkOn = false, strutOn = false, talkOn = false, sweatOn = false, guidesOn = true;
 let blinkUntil = 0, popStart = -10;
 
@@ -492,6 +494,8 @@ function updateCpp() {
 
 // ================================================================ 2.5D Canvas Renderer
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+const lerp = (a, b, k) => a + (b - a) * k;
+const smoothstep = (a, b, x) => { const u = clamp((x - a) / (b - a)); return u * u * (3 - 2 * u); };
 const rad = d => d * Math.PI / 180;
 
 function roundRectPath(x, y, w, h, r) {
@@ -549,6 +553,122 @@ function drawClothTexture(xMin, yMin, xMax, yMax, lightCol, darkCol, seed, count
   for (let i = 0; i < count; i++) {
     const fx = xMin + rnd() * W, fy = yMin + rnd() * H, len = 2 + rnd() * 4.5, dy = (rnd() - 0.5) * 1.2;
     inkLine(fx, fy, fx + len, fy + dy, i % 3 === 0 ? lightCol : darkCol, 1 + rnd() * 0.7);
+  }
+}
+
+const VISEMES = {
+  D_WIDE:   { closed: false, w: 22.5, cornerY: -5.0, topBow:  1.5, botY: 21.0, roundO: 0.05, teethTop: 0.34, teethBot: 0.00, tongue: 0.68, toothDivs: 0, cornerTicks: true },
+  D_SMILE:  { closed: false, w: 24.0, cornerY: -7.0, topBow: -1.0, botY: 16.5, roundO: 0.00, teethTop: 0.40, teethBot: 0.00, tongue: 0.48, toothDivs: 0, cornerTicks: true },
+  D_MID:    { closed: false, w: 18.5, cornerY: -2.5, topBow:  1.0, botY: 14.5, roundO: 0.10, teethTop: 0.36, teethBot: 0.00, tongue: 0.42, toothDivs: 0, cornerTicks: true },
+  D_SOFT:   { closed: false, w: 16.0, cornerY:  1.5, topBow:  0.5, botY: 12.5, roundO: 0.18, teethTop: 0.30, teethBot: 0.00, tongue: 0.35, toothDivs: 0, cornerTicks: false },
+  OO_VOWEL: { closed: false, w: 12.5, cornerY:  0.0, topBow: -12.0, botY: 16.0, roundO: 0.92, teethTop: 0.16, teethBot: 0.00, tongue: 0.46, toothDivs: 0, cornerTicks: false },
+  GRIT_CON: { closed: false, w: 20.5, cornerY: -2.0, topBow: -4.5, botY:  9.5, roundO: 0.25, teethTop: 0.52, teethBot: 0.50, tongue: 0.00, toothDivs: 4, cornerTicks: false },
+  CLOSED:   { closed: true,  w: 14.5, cornerY: -2.0, topBow:  4.0, botY:  4.0, roundO: 0.00, teethTop: 0.00, teethBot: 0.00, tongue: 0.00, toothDivs: 0, cornerTicks: false }
+};
+
+function visemeByMood(mood, idx) {
+  const V = VISEMES;
+  const seqs = {
+    happy:   [V.D_WIDE, V.D_SMILE, V.GRIT_CON, V.D_WIDE, V.OO_VOWEL, V.CLOSED, V.D_SMILE, V.D_MID],
+    excited: [V.D_WIDE, V.D_SMILE, V.GRIT_CON, V.D_WIDE, V.OO_VOWEL, V.CLOSED, V.D_SMILE, V.D_MID],
+    angry:   [V.D_WIDE, V.GRIT_CON, V.D_MID, V.D_WIDE, V.OO_VOWEL, V.GRIT_CON, V.D_WIDE, V.D_MID],
+    shout:   [V.D_WIDE, V.GRIT_CON, V.D_MID, V.D_WIDE, V.OO_VOWEL, V.GRIT_CON, V.D_WIDE, V.D_MID],
+    worried: [V.D_SOFT, V.OO_VOWEL, V.CLOSED, V.D_MID, V.GRIT_CON, V.OO_VOWEL, V.CLOSED, V.D_SOFT],
+    sad:     [V.D_SOFT, V.OO_VOWEL, V.CLOSED, V.D_MID, V.GRIT_CON, V.OO_VOWEL, V.CLOSED, V.D_SOFT],
+    calm:    [V.D_MID, V.D_SMILE, V.CLOSED, V.D_WIDE, V.OO_VOWEL, V.GRIT_CON, V.D_MID, V.CLOSED]
+  };
+  const seq = seqs[mood] || seqs.calm;
+  const h = (Math.imul(idx >>> 0, 2654435761) >>> 29);
+  return seq[((idx >>> 0) + h) % 8];
+}
+
+function sampleLipsyncMouth(mood, t) {
+  const ph = Math.max(0, t) * 8.5, step = Math.floor(ph), frac = ph - step;
+  const a = visemeByMood(mood, step), b = visemeByMood(mood, step + 1);
+  if (a.closed && b.closed) return a;
+  if (a.closed !== b.closed) {
+    const toOpen = a.closed && !b.closed, snap = toOpen ? 0.14 : 0.86;
+    if (frac < snap) return a;
+    const k = smoothstep(snap, 1, frac), m = { ...(toOpen ? b : a) };
+    m.botY *= toOpen ? lerp(0.55, 1, k) : lerp(1, 0.55, smoothstep(0, snap, frac));
+    return m;
+  }
+  const k = smoothstep(0, 0.55, frac);
+  return {
+    closed: b.closed, w: lerp(a.w, b.w, k), cornerY: lerp(a.cornerY, b.cornerY, k),
+    topBow: lerp(a.topBow, b.topBow, k), botY: lerp(a.botY, b.botY, k),
+    roundO: lerp(a.roundO, b.roundO, k), teethTop: lerp(a.teethTop, b.teethTop, k),
+    teethBot: lerp(a.teethBot, b.teethBot, k), tongue: lerp(a.tongue, b.tongue, k),
+    toothDivs: k < 0.5 ? a.toothDivs : b.toothDivs, cornerTicks: k < 0.5 ? a.cornerTicks : b.cornerTicks
+  };
+}
+
+function drawDMouth(cx, cy, m) {
+  if (m.closed) {
+    ctx.beginPath(); ctx.moveTo(cx - m.w, cy + m.cornerY);
+    ctx.quadraticCurveTo(cx, cy + m.topBow + 4.5, cx + m.w, cy + m.cornerY);
+    ctx.strokeStyle = INK; ctx.lineWidth = 4.2; ctx.lineCap = "round"; ctx.stroke();
+    return;
+  }
+  const w = m.w, cY = cy + m.cornerY, tY = cy + m.topBow, bY = cy + m.botY, sideFlare = lerp(0.92, 1.02, m.roundO);
+  const trace = () => {
+    ctx.beginPath();
+    ctx.moveTo(cx - w, cY);
+    ctx.quadraticCurveTo(cx, tY, cx + w, cY);
+    ctx.bezierCurveTo(cx + w * sideFlare, lerp(cY, bY, 0.64), cx + w * 0.56, bY, cx, bY);
+    ctx.bezierCurveTo(cx - w * 0.56, bY, cx - w * sideFlare, lerp(cY, bY, 0.64), cx - w, cY);
+    ctx.closePath();
+  };
+  const topMin = Math.min(cY, tY), span = Math.max(6, bY - topMin);
+  trace();
+  const bg = ctx.createLinearGradient(cx, topMin, cx, bY);
+  bg.addColorStop(0, "#2c080c"); bg.addColorStop(0.55, "#4c1218"); bg.addColorStop(1, "#681b23");
+  ctx.fillStyle = bg; ctx.fill();
+
+  ctx.save();
+  trace(); ctx.clip();
+  if (m.tongue > 0.05) {
+    const tgTop = bY - span * (0.34 * m.tongue), tgW = w * lerp(0.70, 0.62, m.roundO);
+    ctx.beginPath(); ctx.moveTo(cx - tgW, bY + 6);
+    ctx.bezierCurveTo(cx - tgW * 0.85, tgTop - 2, cx - tgW * 0.22, tgTop - 4, cx, tgTop + 1.5);
+    ctx.bezierCurveTo(cx + tgW * 0.22, tgTop - 4, cx + tgW * 0.85, tgTop - 2, cx + tgW, bY + 6);
+    ctx.closePath(); ctx.fillStyle = "#ee6a78"; ctx.fill();
+    ctx.strokeStyle = "#7d2029"; ctx.lineWidth = 1.8; ctx.stroke();
+    inkLine(cx, tgTop + 2.5, cx, bY - 1.5, "rgba(184,60,74,0.55)", 1.6);
+  }
+  if (m.teethTop > 0.04) {
+    const teethBotY = topMin + span * m.teethTop + 2;
+    ctx.beginPath(); ctx.moveTo(cx - w - 3, topMin - 6); ctx.lineTo(cx + w + 3, topMin - 6);
+    ctx.lineTo(cx + w + 3, teethBotY - 1.5); ctx.quadraticCurveTo(cx, teethBotY + 2.5, cx - w - 3, teethBotY - 1.5);
+    ctx.closePath(); ctx.fillStyle = "#fffaf0"; ctx.fill(); ctx.strokeStyle = "#4a2a2e"; ctx.lineWidth = 1.6; ctx.stroke();
+    if (m.toothDivs > 1) {
+      for (let i = 1; i < m.toothDivs; i++) {
+        const u = (i / m.toothDivs - 0.5) * 1.72 * w;
+        inkLine(cx + u, topMin - 2, cx + u * 0.96, teethBotY + 1, "rgba(42,24,28,0.55)", 1.8);
+      }
+    }
+  }
+  if (m.teethBot > 0.04) {
+    const botTopY = bY - span * m.teethBot;
+    ctx.beginPath(); ctx.moveTo(cx - w - 3, bY + 6); ctx.lineTo(cx - w - 3, botTopY + 1.5);
+    ctx.quadraticCurveTo(cx, botTopY - 2.5, cx + w + 3, botTopY + 1.5); ctx.lineTo(cx + w + 3, bY + 6);
+    ctx.closePath(); ctx.fillStyle = "#fffaf0"; ctx.fill(); ctx.strokeStyle = "#4a2a2e"; ctx.lineWidth = 1.6; ctx.stroke();
+    if (m.toothDivs > 1) {
+      for (let i = 1; i < m.toothDivs; i++) {
+        const u = (i / m.toothDivs - 0.5) * 1.72 * w;
+        inkLine(cx + u * 0.96, botTopY, cx + u, bY + 2, "rgba(42,24,28,0.55)", 1.8);
+      }
+    }
+  }
+  ctx.restore();
+
+  trace(); ctx.strokeStyle = INK; ctx.lineWidth = 4.0; ctx.lineJoin = "round"; ctx.lineCap = "round"; ctx.stroke();
+  if (m.cornerTicks && m.roundO < 0.3) {
+    for (const sg of [-1, 1]) {
+      ctx.beginPath(); ctx.moveTo(cx + sg * (w - 1), cY);
+      ctx.quadraticCurveTo(cx + sg * (w + 3.5), cY - 2.5, cx + sg * (w + 4.5), cY - 5.5);
+      ctx.strokeStyle = INK; ctx.lineWidth = 2.6; ctx.lineCap = "round"; ctx.stroke();
+    }
   }
 }
 
@@ -1238,21 +1358,22 @@ function drawScene(ts) {
     ctx.beginPath(); ctx.arc(sx, my + 12, 11, 0, Math.PI * 2);
     ctx.strokeStyle = "#f5f0e6"; ctx.lineWidth = 4.5; ctx.stroke();
     ctx.strokeStyle = INK; ctx.lineWidth = 1.8; ctx.stroke();
+  } else if (talkOn) {
+    drawDMouth(sx, my - 3, sampleLipsyncMouth(s.talkMood || "happy", t));
+  } else if (shock) {
+    drawDMouth(sx, my - 2, { closed: false, w: 15.5, cornerY: 0, topBow: -15, botY: 20, roundO: 0.95, teethTop: 0.16, teethBot: 0, tongue: 0.45, toothDivs: 0, cornerTicks: false });
+  } else if (s.face === "happy" || s.face === "laugh") {
+    drawDMouth(sx, my - 4, { closed: false, w: 23.5, cornerY: -7, topBow: -1.5, botY: 17.5, roundO: 0, teethTop: 0.36, teethBot: 0, tongue: 0.56, toothDivs: 0, cornerTicks: true });
+  } else if (s.face === "grin") {
+    drawDMouth(sx, my - 4, { closed: false, w: 26.5, cornerY: -8.5, topBow: 3.5, botY: 14.5, roundO: 0, teethTop: 0.48, teethBot: 0.46, tongue: 0, toothDivs: 5, cornerTicks: true });
+  } else if (["smug", "wink", "content"].includes(s.face)) {
+    ctx.beginPath(); ctx.moveTo(sx - 16, my - 2); ctx.quadraticCurveTo(sx + 1, my + 11, sx + 19, my - 7);
+    ctx.strokeStyle = INK; ctx.lineWidth = 4.4; ctx.lineCap = "round"; ctx.stroke();
+  } else if (["nervous", "sad", "wince"].includes(s.face)) {
+    ctx.beginPath(); ctx.moveTo(sx - 16, my + 5); ctx.quadraticCurveTo(sx, my - 8, sx + 16, my + 5);
+    ctx.strokeStyle = INK; ctx.lineWidth = 4.2; ctx.lineCap = "round"; ctx.stroke();
   } else {
-    const talkOpen = talkOn ? (0.4 + 0.6 * Math.abs(Math.sin(t * 15))) : 0;
-    if (talkOpen > 0.45 || shock) {
-      filledEllipse(sx, my, shock ? 16 : 19, shock ? 18 : 10 + talkOpen * 9, 0, "#5e1e26", INK, 3.8);
-    } else if (s.face === "grin" || s.face === "happy") {
-      ctx.beginPath(); ctx.arc(sx, my - 7, 20, 0.2, Math.PI - 0.2); ctx.fillStyle = "#fff"; ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 4; ctx.stroke();
-    } else if (["smug", "wink", "content"].includes(s.face)) {
-      ctx.beginPath(); ctx.moveTo(sx - 16, my - 2); ctx.quadraticCurveTo(sx + 1, my + 11, sx + 19, my - 7);
-      ctx.strokeStyle = INK; ctx.lineWidth = 4.4; ctx.lineCap = "round"; ctx.stroke();
-    } else if (["nervous", "sad", "wince"].includes(s.face)) {
-      ctx.beginPath(); ctx.moveTo(sx - 16, my + 5); ctx.quadraticCurveTo(sx, my - 8, sx + 16, my + 5);
-      ctx.strokeStyle = INK; ctx.lineWidth = 4.2; ctx.lineCap = "round"; ctx.stroke();
-    } else {
-      inkLine(sx - 14, my, sx + 14, my, INK, 4.2);
-    }
+    inkLine(sx - 14, my, sx + 14, my, INK, 4.2);
   }
   if (sweatOn) filledEllipse(rx - 18, -24 + (t * 28) % 26, 7.5, 12, 0.18, "#8fd6ff", INK, 2.5);
 
