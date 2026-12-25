@@ -142,6 +142,13 @@ BowCurve sampleBowArm(vec2 sh, vec2 wr, double sideSign, double armLen, int segs
   return out;
 }
 
+vec2 constrainArmReach(vec2 sh, vec2 wr, double reach) {
+  vec2 d = wr - sh;
+  double L = length(d);
+  if (L < 1e-4) return wr;
+  return sh + d * (reach / L);
+}
+
 // Continuous quadratic Bezier leg path (bends knees forward in walk direction when walking, straight when standing)
 std::vector<vec2> sampleLegCurve(vec2 hip, vec2 ank, double sideSign, double squat, double walkPower, double strideDirX, double air, double strut, int segs = 12) {
   vec2 mid = (hip + ank) * 0.5;
@@ -1893,6 +1900,11 @@ struct ModularActor::Impl {
     vec2 walkRestR{lerp(armTargetR.x, 4.0 * strideDirX, sideWalk), armTargetR.y};
     vec2 targetL = vec2{0, neckY} + walkRestL + vec2{armSwingL + idleX, -armLiftL + idleY};
     vec2 targetR = vec2{0, neckY} + walkRestR + vec2{armSwingR - idleX, -armLiftR + idleY};
+    if (walking && walkPower > 0.05 && !gripL && !gripR && std::fabs(armTargetL.y - armTargetR.y) < 2.0) {
+      double reach = std::hypot(22.0, armTargetL.y - 24.0);
+      targetL = targetL + (constrainArmReach(shL, targetL, reach) - targetL) * walkPower;
+      targetR = targetR + (constrainArmReach(shR, targetR, reach) - targetR) * walkPower;
+    }
 
     // Project 3D world-space gripL/gripR onto the character card plane via camera ray
     auto projectGrip = [&](std::optional<vec3> g, double on, vec2& target) {
