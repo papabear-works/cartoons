@@ -1,7 +1,8 @@
-# rig_showcase.cpp — 17.5 s golden comparison + modular 2.5D character rig showcase (including kids & babies).
+# rig_showcase.cpp — 20.5 s golden comparison + modular 2.5D character rig showcase (including kids, babies & expanded wardrobe/hair).
 golden_compare  2.5  1
 lineup          3.0  1
 hands_close     3.0  1
 lower_shoes     3.0  1
 walk_motion     3.0  1
 kids_baby       3.0  1
+wardrobe_hair   3.0  1

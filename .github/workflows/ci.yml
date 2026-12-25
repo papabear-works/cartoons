@@ -162,13 +162,13 @@ jobs:
               if fn not in rig_cpp or fn not in rig_html:
                   errors.append(f"Missing texture/fiber helper '{fn}' in custom_rig.cpp or rig_customizer.html.")
 
-          # 6. Walk & action kinematics + D-mouth lipsync: helpers must stay in both C++ and HTML
-          for sym in ("poseTargets", "hipBob", "reachWithSettle", "presetKidRig", "presetBabyRig", "drawDMouth", "sampleLipsyncMouth"):
+          # 6. Walk & action kinematics + D-mouth lipsync + expanded wardrobe/hair: helpers must stay in both C++ and HTML
+          for sym in ("poseTargets", "hipBob", "reachWithSettle", "presetKidRig", "presetBabyRig", "drawDMouth", "sampleLipsyncMouth", "LongWavy", "Mohawk", "Suit", "TrackPants", "HighTops", "Visor", "Monocle"):
               if sym not in rig_cpp:
-                  errors.append(f"Missing walk/action/age/lipsync helper '{sym}' in custom_rig.cpp.")
-          for sym in ("poseTargets", "hipBob", "drawDMouth", "sampleLipsyncMouth"):
+                  errors.append(f"Missing walk/action/age/lipsync/wardrobe helper '{sym}' in custom_rig.cpp.")
+          for sym in ("poseTargets", "hipBob", "drawDMouth", "sampleLipsyncMouth", "LongWavy", "Mohawk", "Suit", "TrackPants", "HighTops", "Visor", "Monocle"):
               if sym not in rig_html:
-                  errors.append(f"Missing walk/action/lipsync helper '{sym}' in rig_customizer.html.")
+                  errors.append(f"Missing walk/action/lipsync/wardrobe helper '{sym}' in rig_customizer.html.")
 
           if errors:
               print("Anti-slop rig checks failed:")

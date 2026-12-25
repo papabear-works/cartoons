@@ -146,6 +146,56 @@ std::shared_ptr<World> kidsBabyShot() {
   });
   return w;
 }
+
+// ------------------------------------------------------------------ shot 6: expanded wardrobe & hairstyle gallery
+std::shared_ptr<World> wardrobeHairShot() {
+  auto w = street();
+
+  RigSpec s1 = presetMaxRig();
+  s1.hair = HairStyle::SideSweep; s1.hairCol = "#2e2438"; s1.hairDark = "#181220"; s1.hairHi = "#5a466e";
+  s1.eyewear = Eyewear::Monocle;
+  s1.upper = UpperStyle::Suit; s1.shoulder = ShoulderStyle::Padded;
+  s1.topCol = "#2c3650"; s1.topShade = "#1b2234"; s1.trimCol = "#d94534";
+  s1.lower = LowerStyle::Pants; s1.lowerCol = "#242c42"; s1.lowerShade = "#161c2c";
+  s1.shoes = ShoeStyle::Loafers; s1.shoeCol = "#4a2e22";
+
+  RigSpec s2 = presetIvyRig();
+  s2.hair = HairStyle::LongWavy; s2.hairCol = "#c45b33"; s2.hairDark = "#7a3018"; s2.hairHi = "#eb8a5a";
+  s2.upper = UpperStyle::Vest; s2.sleeve = SleeveStyle::Rolled;
+  s2.topCol = "#6e3b5c"; s2.topShade = "#46223a"; s2.topAccent = "#f7efdd"; s2.trimCol = "#e5b654";
+  s2.lower = LowerStyle::PleatedSkirt; s2.lowerCol = "#2a354d"; s2.lowerShade = "#1b2336"; s2.trimCol = "#e5b654";
+  s2.shoes = ShoeStyle::Heels; s2.shoeCol = "#9c2f3c";
+
+  RigSpec s3 = presetLeoRig();
+  s3.hair = HairStyle::Mohawk; s3.hairCol = "#1fa59a"; s3.hairDark = "#0d5c56"; s3.hairHi = "#6be6da";
+  s3.eyewear = Eyewear::Visor; s3.eyewearCol = "#182438";
+  s3.upper = UpperStyle::Tank; s3.sleeve = SleeveStyle::Sleeveless;
+  s3.topCol = "#e85048"; s3.topShade = "#a82e28"; s3.trimCol = "#f7efdd";
+  s3.lower = LowerStyle::TrackPants; s3.lowerCol = "#222732"; s3.lowerShade = "#141820";
+  s3.shoes = ShoeStyle::HighTops; s3.shoeCol = "#e85048";
+
+  RigSpec s4 = presetIvyRig();
+  s4.hair = HairStyle::Bun; s4.hairCol = "#4a3222"; s4.hairDark = "#2a1b12"; s4.hairHi = "#7a543c";
+  s4.upper = UpperStyle::DressShirt; s4.sleeve = SleeveStyle::Long;
+  s4.topCol = "#6ca8d9"; s4.topShade = "#3e76a6"; s4.topAccent = "#f7efdd"; s4.trimCol = "#2a354d";
+  s4.lower = LowerStyle::Jeans; s4.lowerCol = "#3a568a"; s4.lowerShade = "#263c66";
+  s4.shoes = ShoeStyle::SlipOns; s4.shoeCol = "#2b303a";
+
+  auto c1 = spawn(*w, s1, {CX - 1.14, WALK_Y, CZ + 0.35});
+  auto c2 = spawn(*w, s2, {CX - 0.38, WALK_Y, CZ + 0.35});
+  auto c3 = spawn(*w, s3, {CX + 0.38, WALK_Y, CZ + 0.35});
+  auto c4 = spawn(*w, s4, {CX + 1.14, WALK_Y, CZ + 0.35});
+
+  c1->key({.t = 0, .dur = 0, .face = "smug", .pose = "handOnHip"}).live(*w);
+  c2->key({.t = 0, .dur = 0, .face = "happy", .pose = "wave"}).live(*w);
+  c3->key({.t = 0, .dur = 0, .face = "grin", .pose = "handOnHip", .handPoseL = HandPose::ThumbsUp}).live(*w);
+  c4->key({.t = 0, .dur = 0, .face = "cheerful", .pose = "hipsHands"}).live(*w);
+
+  w->camera = cameraPath({
+      {.t = 0, .p = {CX, 1.32, -10.85}, .look = vec3{CX, 1.10, CZ + 0.35}, .fov = 76, .creep = 0.08},
+  });
+  return w;
+}
 }  // namespace
 
 RK_SCENE(rig_showcase) {
@@ -156,6 +206,7 @@ RK_SCENE(rig_showcase) {
       {"lower_shoes", 3.0, lowerShoesShot},
       {"walk_motion", 3.0, walkMotionShot},
       {"kids_baby", 3.0, kidsBabyShot},
+      {"wardrobe_hair", 3.0, wardrobeHairShot},
   });
   f.captions = {
       {"Engine vs", 0.15, 1.05}, {"Modular Rig", 1.05, 2.25},
@@ -164,6 +215,7 @@ RK_SCENE(rig_showcase) {
       {"Pants, shorts", 8.65, 9.75}, {"& shoes", 9.75, 11.10},
       {"Smooth IK", 11.65, 12.85}, {"walk cycle", 12.85, 14.10},
       {"Adults, kids", 14.65, 15.85}, {"& babies!", 15.85, 17.20},
+      {"More hair", 17.65, 18.90}, {"& wardrobe!", 18.90, 20.20},
   };
   return f;
 }
