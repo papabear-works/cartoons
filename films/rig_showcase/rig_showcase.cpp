@@ -1,5 +1,5 @@
-// rig_showcase.cpp — Visual verification of the modular 2.5D character rig customization library.
-// Showcases: full reference presets, improved hands/poses, shoulders/sleeves, pants/shorts/skirt/cargo/joggers, and shoe styles.
+// rig_showcase.cpp — Visual verification & golden parity test of modular 2.5D character rigs.
+// Shot 0 (golden_compare): kit::Actor("max") side-by-side with ModularActor(presetMaxRig()) at close range!
 #include "../../rigs/custom_rig.h"
 using namespace rk;
 using namespace studio::rig;
@@ -26,6 +26,22 @@ std::shared_ptr<ModularActor> spawn(World& w, RigSpec spec, vec3 at) {
   return a;
 }
 
+// ------------------------------------------------------------------ shot 0: golden parity compare
+std::shared_ptr<World> goldenCompareShot() {
+  auto w = street();
+  auto refMax = w->keep(std::make_shared<Actor>("max", ActorOpt{.at = {CX - 0.52, WALK_Y, CZ}, .base = PI}));
+  w->add(refMax->node);
+  refMax->key({.t = 0, .dur = 0, .face = "grin", .pose = "relaxed"}).live(*w);
+
+  auto modMax = spawn(*w, presetMaxRig(), {CX + 0.52, WALK_Y, CZ});
+  modMax->key({.t = 0, .dur = 0, .face = "grin", .handPoseL = HandPose::Relaxed, .handPoseR = HandPose::Relaxed}).live(*w);
+
+  w->camera = cameraPath({
+      {.t = 0, .p = {CX, 1.38, CZ - 3.05}, .look = vec3{CX, 1.15, CZ}, .fov = 68, .creep = 0.08},
+  });
+  return w;
+}
+
 // ------------------------------------------------------------------ shot 1: full lineup
 std::shared_ptr<World> lineupShot() {
   auto w = street();
@@ -35,11 +51,11 @@ std::shared_ptr<World> lineupShot() {
   auto a4 = spawn(*w, presetLeoRig(), {CX + 0.78, WALK_Y, CZ + 0.35});
   auto a5 = spawn(*w, presetGusRig(), {CX + 1.56, WALK_Y, CZ + 0.5});
 
-  a1->key({.t = 0, .dur = 0, .face = "grin", .handPoseL = HandPose::ThumbsUp, .handPoseR = HandPose::Point, .handL = vec2{-115, 70}, .handR = vec2{120, 45}}).live(*w);
-  a2->key({.t = 0, .dur = 0, .face = "smug", .handPoseL = HandPose::Peace, .handPoseR = HandPose::Relaxed, .handL = vec2{-105, 55}}).live(*w);
-  a3->key({.t = 0, .dur = 0, .face = "happy", .handPoseL = HandPose::Open, .handPoseR = HandPose::Fist, .handL = vec2{-130, 35}, .handR = vec2{120, 85}}).live(*w);
-  a4->key({.t = 0, .dur = 0, .face = "cheerful", .handPoseL = HandPose::Wave, .handPoseR = HandPose::Relaxed, .handL = vec2{-115, 10}}).live(*w);
-  a5->key({.t = 0, .dur = 0, .face = "content", .handPoseL = HandPose::Grip, .handPoseR = HandPose::Open, .handR = vec2{115, 95}}).live(*w);
+  a1->key({.t = 0, .dur = 0, .face = "grin", .handPoseL = HandPose::ThumbsUp, .handPoseR = HandPose::Point, .handL = vec2{-95, 110}, .handR = vec2{108, 95}}).live(*w);
+  a2->key({.t = 0, .dur = 0, .face = "smug", .handPoseL = HandPose::Peace, .handPoseR = HandPose::Relaxed, .handL = vec2{-90, 95}}).live(*w);
+  a3->key({.t = 0, .dur = 0, .face = "happy", .handPoseL = HandPose::Open, .handPoseR = HandPose::Fist, .handL = vec2{-110, 75}, .handR = vec2{108, 125}}).live(*w);
+  a4->key({.t = 0, .dur = 0, .face = "cheerful", .handPoseL = HandPose::Wave, .handPoseR = HandPose::Relaxed, .handL = vec2{-102, 10}}).live(*w);
+  a5->key({.t = 0, .dur = 0, .face = "content", .handPoseL = HandPose::Grip, .handPoseR = HandPose::Open, .handR = vec2{102, 120}}).live(*w);
 
   w->camera = cameraPath({
       {.t = 0, .p = {CX, 1.38, -10.35}, .look = vec3{CX, 1.12, CZ}, .fov = 76, .creep = 0.06},
@@ -53,15 +69,15 @@ std::shared_ptr<World> handsCloseShot() {
   auto b = spawn(*w, presetBuilderRig(), {CX - 0.55, WALK_Y, CZ});
   auto i = spawn(*w, presetIvyRig(), {CX + 0.55, WALK_Y, CZ});
 
-  b->key({.t = 0, .dur = 0, .face = "grin", .handPoseL = HandPose::Open, .handPoseR = HandPose::Point, .handL = vec2{-118, 28}, .handR = vec2{122, 40}})
-      .key({.t = 1.2, .dur = 0.2, .handPoseL = HandPose::ThumbsUp, .handPoseR = HandPose::Peace, .handL = vec2{-110, 48}, .handR = vec2{116, 22}})
+  b->key({.t = 0, .dur = 0, .face = "grin", .handPoseL = HandPose::Open, .handPoseR = HandPose::Point, .handL = vec2{-105, 55}, .handR = vec2{110, 65}})
+      .key({.t = 1.2, .dur = 0.2, .handPoseL = HandPose::ThumbsUp, .handPoseR = HandPose::Peace, .handL = vec2{-102, 70}, .handR = vec2{108, 52}})
       .live(*w);
-  i->key({.t = 0, .dur = 0, .face = "wink", .handPoseL = HandPose::Peace, .handPoseR = HandPose::Wave, .handL = vec2{-102, 24}, .handR = vec2{106, 24}})
-      .key({.t = 1.2, .dur = 0.2, .handPoseL = HandPose::Grip, .handPoseR = HandPose::Open, .handL = vec2{-96, 65}, .handR = vec2{112, 34}})
+  i->key({.t = 0, .dur = 0, .face = "wink", .handPoseL = HandPose::Peace, .handPoseR = HandPose::Wave, .handL = vec2{-96, 52}, .handR = vec2{102, 18}})
+      .key({.t = 1.2, .dur = 0.2, .handPoseL = HandPose::Grip, .handPoseR = HandPose::Open, .handL = vec2{-92, 95}, .handR = vec2{104, 60}})
       .live(*w);
 
   w->camera = cameraPath({
-      {.t = 0, .p = {CX, 1.48, CZ - 3.25}, .look = vec3{CX, 1.35, CZ}, .fov = 68, .creep = 0.1},
+      {.t = 0, .p = {CX, 1.38, CZ - 3.65}, .look = vec3{CX, 1.15, CZ}, .fov = 68, .creep = 0.08},
   });
   return w;
 }
@@ -107,16 +123,18 @@ std::shared_ptr<World> walkMotionShot() {
 
 RK_SCENE(rig_showcase) {
   Film f = joinShots({
+      {"golden_compare", 2.5, goldenCompareShot},
       {"lineup", 3.0, lineupShot},
       {"hands_close", 3.0, handsCloseShot},
       {"lower_shoes", 3.0, lowerShoesShot},
       {"walk_motion", 3.0, walkMotionShot},
   });
   f.captions = {
-      {"Modular", 0.15, 0.95}, {"2.5D rigs!", 0.95, 2.25},
-      {"New hands", 3.15, 4.05}, {"& poses", 4.05, 5.25},
-      {"Pants, shorts", 6.15, 7.25}, {"& shoes", 7.25, 8.45},
-      {"2-bone IK", 9.15, 10.25}, {"walk cycle", 10.25, 11.45},
+      {"Engine vs", 0.15, 1.05}, {"Modular Rig", 1.05, 2.25},
+      {"5 presets", 2.65, 3.65}, {"2.5D style", 3.65, 5.10},
+      {"2-pass hands", 5.65, 6.80}, {"& curves", 6.80, 8.10},
+      {"Pants, shorts", 8.65, 9.75}, {"& shoes", 9.75, 11.10},
+      {"Smooth IK", 11.65, 12.85}, {"walk cycle", 12.85, 14.10},
   };
   return f;
 }

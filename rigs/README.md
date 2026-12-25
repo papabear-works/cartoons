@@ -51,5 +51,5 @@ Reusable cut-out character rigs built outside `engine/` using `rk::Canvas`, `Ble
 
 Supports `face` (`content`, `grin`, `smug`, `shock`, `nervous`, `angry`, `sad`, `suspicious`, `wink`, `happy`, `spot`, `wince`), `gaze`, `browL`/`browR`, `talk`, `blink`, `yaw`, `lean`, `tilt`, `pop`, `squat`, `handPoseL`/`handPoseR`, `handL`/`handR`, `gripL`/`gripR`, `at` + `walk` + `stride`, and `sweat`.
 
-Visual test scene: [../films/rig_showcase/rig_showcase.cpp](../films/rig_showcase/rig_showcase.cpp).
+Visual test & golden parity scene: [../films/rig_showcase/rig_showcase.cpp](../films/rig_showcase/rig_showcase.cpp) (includes `golden_compare` side-by-side with `kit::Actor("max")`; CI enforces 2-pass silhouettes, bounded arm bends, and `--full` close-up verification).
 Interactive preview & C++ code generator: [rig_customizer.html](rig_customizer.html) (open directly in any browser — no server needed).
