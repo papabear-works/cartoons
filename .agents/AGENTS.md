@@ -1,12 +1,13 @@
 ---
-description: Studio rules for CartoonsStudio films, modular rigs, voice scripts, and the 7-role Cinematic Production Crew.
+trigger: always_on
+description: Mandatory auto-trigger rules for CartoonsStudio films, modular rigs, voice scripts, and the 7-role Cinematic Production Crew.
 ---
 
-# CartoonsStudio Production Rules
+# CartoonsStudio Production Rules (Auto-Trigger Crew)
 
-When creating, revising, reviewing, or shipping any film or series in `X:\CartoonsStudio`:
+When creating, revising, fixing, auditing, or shipping ANY film, series, rig, environment, or voice track in `X:\CartoonsStudio`:
 
-1. **Use the Cinematic Crew (`cinematic-crew` skill)** at `.agents/skills/cinematic-crew/SKILL.md` for end-to-end production from story to shipped `.mp4`.
+1. **MANDATORY — Auto-Trigger `cinematic-crew`:** Always load `.agents/skills/cinematic-crew/SKILL.md` first and run every task through the **7 experts** (`01 Story Architect` -> `02 DP & Lighting` -> `03 Set & Prop` -> `04 2.5D Animator` -> `05 Voice & Sound` -> `06 QA Critic` -> `07 Release Producer`). For multi-step builds or audits, run `scripts/crew_pipeline.py` via `run_workflow`.
 2. **Never edit `X:\Cartoons\engine/`**. All custom rigs, cast presets, environments, and helpers live in `X:\CartoonsStudio\`.
 3. **Visual & Audio Invariants (must hold before shipping):**
    - **Captions:** Keep `f.captions` <= 23 chars in the clear `62–78%` band; keep foreground props clear of caption height.
