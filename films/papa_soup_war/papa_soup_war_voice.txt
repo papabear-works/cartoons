@@ -1,0 +1,14 @@
+# papa_soup_war — Chatterbox TTS Comedy Script (52.0 s, 12 shots)
+# Format: shot | emotion | options | text (temp=0.58..0.66, expressive exag/cfg contrast, fixed character seeds)
+hook_pot | calm | at=0.22 exag=0.52 cfg=0.46 temp=0.58 seed=301 | One rule in PapaBear's Town: never touch Grandpa's soup!
+max_sneak | happy | at=0.22 exag=0.72 cfg=0.40 temp=0.62 seed=302 | A tiny pinch of salt? He'll never even know!
+wrong_jar | excited | at=0.22 exag=0.80 cfg=0.34 temp=0.63 seed=303 | Wait... why does this salt jar have flames on it?!
+dump_splash | shout | at=0.20 exag=0.86 cfg=0.30 temp=0.64 seed=304 | Whoa! Whoa! That whole jar just fell in!
+ivy_warns | calm | at=0.25 exag=0.44 cfg=0.52 temp=0.58 seed=305 | Max... even the steam looks angry now.
+max_taste | excited | at=0.18 exag=0.84 cfg=0.32 temp=0.64 seed=306 | One brave spoonful... OH! MY TONGUE IS ON FIRE!
+milk_sprint | scared | at=0.18 exag=0.84 cfg=0.30 temp=0.64 seed=307 | Milk! Somebody bring milk! My eyebrows are sweating!
+maya_fix | calm | at=0.22 exag=0.56 cfg=0.46 temp=0.59 seed=308 | Relax, Max. You dumped cinnamon candy in Grandpa's pot.
+grandpa_twist | happy | at=0.22 exag=0.76 cfg=0.38 temp=0.62 seed=309 | Old jar, sweet secret! Keeps snoops out of my kitchen!
+park_bench | happy | at=0.22 exag=0.70 cfg=0.42 temp=0.61 seed=310 | Best soup in town... once my tongue forgives me!
+baby_laugh | excited | at=0.22 exag=0.78 cfg=0.36 temp=0.63 seed=311 | Even Toby thinks you're hilarious, Uncle Max!
+loop_outro | calm | at=0.22 exag=0.56 cfg=0.46 temp=0.58 seed=312 | Now... who wants to touch Grandpa's OTHER secret pot?
