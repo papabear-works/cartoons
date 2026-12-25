@@ -51,7 +51,7 @@ Reusable cut-out character rigs built outside `engine/` using `rk::Canvas`, `Ble
 
 ## Animation keys (`RigKey`)
 
-Supports `face` (`content`, `grin`, `laugh`, `smug`, `shock`, `nervous`, `angry`, `sad`, `suspicious`, `wink`, `happy`, `spot`, `wince`), `gaze`, `browL`/`browR`, `talk` (`"happy"`, `"calm"`, `"angry"`, `"shout"`, `"worried"`, `"off"` — D-shape viseme lipsync with sculpted upper/lower teeth, burgundy palate, and tongue), `blink`, `yaw`, `lean`, `tilt`, `pop`, `squat`, `handPoseL`/`handPoseR`, `handL`/`handR`, `gripL`/`gripR`, `at` + `walk` + `stride`, and `sweat`.
+Supports `face` (`content`, `cheerful`, `grin`, `happy`, `laugh`, `smug`, `wink`, `surprised`, `shock`, `panic`, `nervous`, `angry`, `sad`, `tired`, `asleep`, `wince`, `dazed`), `gaze`, `browL`/`browR`, `talk` (`"happy"`, `"calm"`, `"angry"`, `"shout"`, `"worried"`, `"off"` — D-shape viseme lipsync with sculpted upper/lower teeth, burgundy palate, and tongue), automatic blinks (`blink` override), `yaw`, `lean`, `tilt`, `pop`, `squat`, `handPoseL`/`handPoseR`, `handL`/`handR`, `gripL`/`gripR`, `at` + `walk` + `stride`, and `sweat`. Also supports `beltCol` waistband/buckle rendering on tucked tops + trousers/shorts, and `eyewearCol` tinting across glasses & visors.
 
 Visual test & golden parity scene: [../films/rig_showcase/rig_showcase.cpp](../films/rig_showcase/rig_showcase.cpp) (includes `golden_compare` side-by-side with `kit::Actor("max")`; CI enforces 2-pass silhouettes, bounded arm bends, and `--full` close-up verification).
 Interactive preview & C++ code generator: [rig_customizer.html](rig_customizer.html) (open directly in any browser — no server needed).

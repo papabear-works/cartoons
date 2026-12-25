@@ -259,6 +259,7 @@
         <div class="field"><label>Head Shape</label><select id="headShape"></select></div>
         <div class="field"><label>Hair Style</label><select id="hair"></select></div>
         <div class="field"><label>Eyewear</label><select id="eyewear"></select></div>
+        <div class="field"><label>Eyewear Color</label><input id="eyewearCol" type="color" /></div>
         <div class="field"><label>Facial Hair</label><select id="facialHair"></select></div>
         <div class="field"><label>Skin</label><input id="skin" type="color" /></div>
         <div class="field"><label>Hair Color</label><input id="hairCol" type="color" /></div>
@@ -341,7 +342,7 @@ const ENUMS = {
   lower: ["Pants", "Shorts", "Cargo", "Joggers", "Skirt", "Diaper", "Jeans", "TrackPants", "PleatedSkirt"],
   shoes: ["Sneakers", "Boots", "Loafers", "Sandals", "Barefoot", "Booties", "HighTops", "Heels", "SlipOns"],
   pacifier: ["false", "true"],
-  face: ["content", "grin", "happy", "smug", "shock", "nervous", "suspicious", "wink", "angry", "sad", "wince"],
+  face: ["content", "cheerful", "grin", "happy", "laugh", "smug", "wink", "surprised", "shock", "panic", "nervous", "angry", "sad", "tired", "asleep", "wince", "dazed"],
   talkMood: ["happy", "calm", "angry", "shout", "worried"],
   pose: ["custom", "relaxed", "hipsHands", "handOnHip", "armsUp", "wave", "point", "shrug", "slump", "think", "strut"]
 };
@@ -419,7 +420,12 @@ const PRESETS = {
   }
 };
 
-let state = { talkMood: "happy", ...PRESETS.max };
+const BASE_STATE = {
+  age: "Adult", headScale: 1.0, eyeScale: 1.0, pacifier: "false",
+  talkMood: "happy", eyewearCol: "#202430", pose: "custom",
+  yaw: 0, tilt: 0, lean: 0, squat: 0, raiseL: 0, raiseR: 0
+};
+let state = { ...BASE_STATE, ...PRESETS.max };
 let walkOn = false, strutOn = false, talkOn = false, sweatOn = false, guidesOn = true;
 let blinkUntil = 0, popStart = -10;
 
@@ -434,7 +440,7 @@ function populateControls() {
     sel.addEventListener("input", () => { state[id] = sel.value; updateCpp(); });
   }
   const fields = ["name", "scale", "headScale", "eyeScale", "shoulderW", "waistW", "hipW", "torsoH", "legLen", "armLen",
-    "skin", "hairCol", "hairDark", "hairHi", "yaw", "tilt", "lean", "squat",
+    "skin", "hairCol", "hairDark", "hairHi", "eyewearCol", "yaw", "tilt", "lean", "squat",
     "topCol", "topShade", "topAccent", "trimCol", "raiseL", "raiseR",
     "lowerCol", "lowerShade", "beltCol", "shoeCol", "soleCol", "sockCol"];
   for (const id of fields) {
@@ -474,6 +480,7 @@ function updateCpp() {
   r.hair = studio::rig::HairStyle::${s.hair};
   r.hairCol = "${s.hairCol}"; r.hairDark = "${s.hairDark}"; r.hairHi = "${s.hairHi}";
   r.eyewear = studio::rig::Eyewear::${s.eyewear};
+  r.eyewearCol = "${s.eyewearCol || "#202430"}";
   r.facialHair = studio::rig::FacialHair::${s.facialHair};
   r.upper = studio::rig::UpperStyle::${s.upper};
   r.shoulder = studio::rig::ShoulderStyle::${s.shoulder};
@@ -1265,6 +1272,14 @@ function drawScene(ts) {
     ctx.beginPath(); ctx.arc(shift, neckY + 2, 24, 0.15, Math.PI - 0.15);
     ctx.strokeStyle = s.topAccent; ctx.lineWidth = 5.5; ctx.stroke();
   }
+  if (["Tee", "Polo", "DressShirt", "Vest", "Tank", "Striped", "Cardigan"].includes(s.upper) &&
+      ["Pants", "Jeans", "Cargo", "Shorts"].includes(s.lower)) {
+    ctx.fillStyle = s.beltCol; ctx.fillRect(-hW - 10, hipY - 4, (hW + 10) * 2, 16);
+    inkLine(-hW - 10, hipY - 4, hW + 10, hipY - 4, INK, 2.4);
+    inkLine(-hW - 10, hipY + 12, hW + 10, hipY + 12, INK, 2.4);
+    roundRectPath(shift - 12, hipY - 6, 24, 20, 4); ctx.fillStyle = "#e5b654"; ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 2.4; ctx.stroke();
+    roundRectPath(shift - 6, hipY - 1, 12, 10, 2); ctx.fillStyle = s.beltCol; ctx.fill();
+  }
   ctx.restore();
   if (s.shoulder === "Padded") {
     filledEllipse(-shW + 2, neckY + 14, 15, 10, -0.25, s.topShade, INK, 2.6);
@@ -1433,8 +1448,12 @@ function drawScene(ts) {
   filledEllipse(sx - 46, ey + 24, cheekR, cheekR * 0.56, 0, cheekCol);
   filledEllipse(sx + 46, ey + 24, cheekR, cheekR * 0.56, 0, cheekCol);
 
-  const isBlink = t < blinkUntil;
-  const shock = s.face === "shock", happyArc = s.face === "happy";
+  const autoBlink = ((t + 1.37) % 3.1) < 0.134;
+  const isBlink = t < blinkUntil || autoBlink;
+  const shock = ["shock", "panic", "surprised", "spot", "notice"].includes(s.face);
+  const happyArc = ["happy", "laugh"].includes(s.face);
+  const worriedBrow = ["sad", "nervous", "panic"].includes(s.face);
+  const angryBrow = ["angry", "wince"].includes(s.face);
   const es = s.eyeScale || 1;
   for (let i = 0; i < 2; i++) {
     const sg = i === 0 ? -1 : 1, cxE = sx + sg * ex + s.yaw * 4;
@@ -1443,36 +1462,60 @@ function drawScene(ts) {
     } else if (happyArc) {
       ctx.beginPath(); ctx.arc(cxE, ey + 6, 12 * es, Math.PI + 0.25, Math.PI * 2 - 0.25);
       ctx.strokeStyle = INK; ctx.lineWidth = 4.8; ctx.lineCap = "round"; ctx.stroke();
+    } else if (s.face === "asleep") {
+      ctx.beginPath(); ctx.arc(cxE, ey - 2, 12 * es, 0.25, Math.PI - 0.25);
+      ctx.strokeStyle = INK; ctx.lineWidth = 4.4; ctx.lineCap = "round"; ctx.stroke();
     } else if (s.face === "wince") {
       inkLine(cxE - 10 * es, ey - 4, cxE + 7 * es, ey + 1, INK, 4.4);
       inkLine(cxE + 7 * es, ey + 1, cxE - 10 * es, ey + 6, INK, 4.4);
+    } else if (s.face === "dazed") {
+      const r0 = (i === 0 ? 13 : 10.5) * es;
+      filledEllipse(cxE, ey, r0, r0, 0, "#ffffff", INK, 3.2);
+      ctx.beginPath(); ctx.arc(cxE, ey, r0 * 0.52, i * 1.2, i * 1.2 + 1.5 * Math.PI);
+      ctx.strokeStyle = INK; ctx.lineWidth = 2.8; ctx.stroke();
+      filledCircle(cxE + sg * 2, ey, 2.6 * es, INK);
     } else if (shock) {
-      filledEllipse(cxE, ey, 12 * es, 15.5 * es, 0, "#ffffff", INK, 3.4);
-      filledCircle(cxE, ey, 4.2 * es, EYE_DARK); filledCircle(cxE - 1.5, ey - 1.5, 1.8 * es, "#ffffff");
+      const pupR = (["surprised", "spot", "notice"].includes(s.face) ? 5.6 : 4.1) * es;
+      filledEllipse(cxE, ey, 12.2 * es, 15.2 * es, 0, "#ffffff", INK, 3.4);
+      filledCircle(cxE, ey, pupR, EYE_DARK); filledCircle(cxE - 1.5, ey - 1.5, 1.8 * es, "#ffffff");
     } else {
-      const ryBall = (["smug", "suspicious"].includes(s.face) ? 8.5 : 11.5) * es;
+      const heavyLid = ["smug", "suspicious", "angry", "tired"].includes(s.face);
+      const ryBall = (s.face === "tired" ? 6.8 : heavyLid ? 8.5 : s.face === "sad" ? 9.5 : 11.5) * es;
       filledEllipse(cxE, ey + 2, 8.2 * es, ryBall, 0, EYE_DARK);
       filledCircle(cxE - 2.6 * es, ey - 2.2 * es, 2.8 * es, "#ffffff");
-      if (s.age === "Baby") filledCircle(cxE + 2.2 * es, ey + 3.2 * es, 1.5 * es, "#ffffff");
-      ctx.beginPath(); ctx.arc(cxE, ey + 1, 12.5 * es, Math.PI + 0.35, Math.PI * 2 - 0.35);
-      ctx.strokeStyle = INK; ctx.lineWidth = 4.2; ctx.lineCap = "round"; ctx.stroke();
+      if (s.age === "Baby" || s.face === "sad") filledCircle(cxE + 2.2 * es, ey + 3.2 * es, 1.5 * es, "#ffffff");
+      if (heavyLid) {
+        const tiltLid = s.face === "angry" ? sg * -3.5 : 0;
+        inkLine(cxE - 12 * es, ey - 4 + tiltLid, cxE + 12 * es, ey - 4 - tiltLid, INK, 4.4);
+      } else {
+        ctx.beginPath(); ctx.arc(cxE, ey + 1, 12.5 * es, Math.PI + 0.35, Math.PI * 2 - 0.35);
+        ctx.strokeStyle = INK; ctx.lineWidth = 4.2; ctx.lineCap = "round"; ctx.stroke();
+      }
     }
   }
-  const bl = shock ? 10 : s.face === "suspicious" ? -5 : s.face === "angry" ? -5 : 0;
-  const br = shock ? 10 : s.face === "suspicious" ? 12 : s.face === "angry" ? -5 : 0;
-  inkLine(sx - ex - 14, ey - 22 - bl, sx - ex + 12, ey - 24 - bl + (s.face === "angry" ? 8 : 0), INK, 5.6);
-  inkLine(sx + ex - 12, ey - 24 - br + (s.face === "angry" ? 8 : 0), sx + ex + 14, ey - 22 - br, INK, 5.6);
+  let bl = 0, br = 0;
+  if (shock || ["laugh", "happy"].includes(s.face)) { bl += 9; br += 9; }
+  if (s.face === "surprised") { bl -= 8; br += 6; }
+  else if (s.face === "suspicious") { br += 12; bl -= 5; }
+  else if (s.face === "smug" || s.face === "wink") { br += 8; bl -= 3; }
+  else if (s.face === "dazed") { bl -= 6; br += 10; }
+  else if (s.face === "tired" || s.face === "deadpan") { bl -= 5; br -= 5; }
+  const yLOut = ey - 22 - bl + (worriedBrow ? 5 : 0), yLIn = ey - 24 - bl + (angryBrow ? 9 : worriedBrow ? -6 : 0);
+  const yRIn = ey - 24 - br + (angryBrow ? 9 : worriedBrow ? -6 : 0), yROut = ey - 22 - br + (worriedBrow ? 5 : 0);
+  inkLine(sx - ex - 14, yLOut, sx - ex + 12, yLIn, INK, 5.6);
+  inkLine(sx + ex - 12, yRIn, sx + ex + 14, yROut, INK, 5.6);
 
+  const gCol = s.eyewearCol || "#504446";
   if (s.eyewear === "RoundGlasses") {
     for (const sg of [-1, 1]) {
       ctx.beginPath(); ctx.arc(sx + sg * ex, ey + 2, 21, 0, Math.PI * 2);
       ctx.fillStyle = "rgba(228,238,242,0.16)"; ctx.fill();
-      ctx.strokeStyle = "#504446"; ctx.lineWidth = 3.4; ctx.stroke();
+      ctx.strokeStyle = gCol; ctx.lineWidth = 3.4; ctx.stroke();
     }
-    inkLine(sx - 11, ey + 1, sx + 11, ey + 1, "#504446", 3.2);
+    inkLine(sx - 11, ey + 1, sx + 11, ey + 1, gCol, 3.2);
   } else if (s.eyewear === "SquareGlasses") {
-    for (const sg of [-1, 1]) { roundRectPath(sx + sg * ex - 21, ey - 14, 42, 30, 6); ctx.strokeStyle = "#504446"; ctx.lineWidth = 3.6; ctx.stroke(); }
-    inkLine(sx - 11, ey, sx + 11, ey, "#504446", 3.2);
+    for (const sg of [-1, 1]) { roundRectPath(sx + sg * ex - 21, ey - 14, 42, 30, 6); ctx.strokeStyle = gCol; ctx.lineWidth = 3.6; ctx.stroke(); }
+    inkLine(sx - 11, ey, sx + 11, ey, gCol, 3.2);
   } else if (s.eyewear === "Shades") {
     for (const sg of [-1, 1]) {
       roundRectPath(sx + sg * ex - 24, ey - 14, 48, 28, 8); ctx.fillStyle = "#1a1e2a"; ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 3.6; ctx.stroke();
@@ -1511,22 +1554,37 @@ function drawScene(ts) {
     ctx.strokeStyle = INK; ctx.lineWidth = 1.8; ctx.stroke();
   } else if (talkOn) {
     drawDMouth(sx, my - 3, sampleLipsyncMouth(s.talkMood || "happy", t));
-  } else if (shock) {
+  } else if (s.face === "shock") {
     drawDMouth(sx, my - 2, { closed: false, w: 15.5, cornerY: 0, topBow: -15, botY: 20, roundO: 0.95, teethTop: 0.16, teethBot: 0, tongue: 0.45, toothDivs: 0, cornerTicks: false });
-  } else if (s.face === "happy" || s.face === "laugh") {
+  } else if (["surprised", "spot", "notice"].includes(s.face)) {
+    drawDMouth(sx, my, { closed: false, w: 10, cornerY: 0, topBow: -9.5, botY: 11.5, roundO: 0.96, teethTop: 0, teethBot: 0, tongue: 0.28, toothDivs: 0, cornerTicks: false });
+  } else if (s.face === "laugh") {
+    drawDMouth(sx, my - 4, { closed: false, w: 26, cornerY: -8, topBow: -2, botY: 21, roundO: 0, teethTop: 0.34, teethBot: 0, tongue: 0.65, toothDivs: 0, cornerTicks: true });
+  } else if (s.face === "happy" || s.face === "cheerful") {
     drawDMouth(sx, my - 4, { closed: false, w: 23.5, cornerY: -7, topBow: -1.5, botY: 17.5, roundO: 0, teethTop: 0.36, teethBot: 0, tongue: 0.56, toothDivs: 0, cornerTicks: true });
   } else if (s.face === "grin") {
     drawDMouth(sx, my - 4, { closed: false, w: 26.5, cornerY: -8.5, topBow: 3.5, botY: 14.5, roundO: 0, teethTop: 0.48, teethBot: 0.46, tongue: 0, toothDivs: 5, cornerTicks: true });
+  } else if (["angry", "panic", "wince"].includes(s.face)) {
+    drawDMouth(sx, my - 1, { closed: false, w: 21.5, cornerY: -1, topBow: -4, botY: 10.5, roundO: 0.22, teethTop: 0.52, teethBot: 0.50, tongue: 0, toothDivs: 5, cornerTicks: false });
+  } else if (s.face === "nervous") {
+    ctx.beginPath(); ctx.moveTo(sx - 18, my + 3); ctx.lineTo(sx - 10, my - 4); ctx.lineTo(sx - 2, my + 4);
+    ctx.lineTo(sx + 6, my - 3); ctx.lineTo(sx + 14, my + 3); ctx.lineTo(sx + 18, my);
+    ctx.strokeStyle = INK; ctx.lineWidth = 4.2; ctx.lineCap = "round"; ctx.lineJoin = "round"; ctx.stroke();
+  } else if (s.face === "dazed") {
+    ctx.beginPath(); ctx.moveTo(sx - 16, my + 2); ctx.bezierCurveTo(sx - 6, my - 10, sx + 6, my + 12, sx + 16, my - 3);
+    ctx.strokeStyle = INK; ctx.lineWidth = 4.2; ctx.lineCap = "round"; ctx.stroke();
   } else if (["smug", "wink", "content"].includes(s.face)) {
     ctx.beginPath(); ctx.moveTo(sx - 16, my - 2); ctx.quadraticCurveTo(sx + 1, my + 11, sx + 19, my - 7);
     ctx.strokeStyle = INK; ctx.lineWidth = 4.4; ctx.lineCap = "round"; ctx.stroke();
-  } else if (["nervous", "sad", "wince"].includes(s.face)) {
-    ctx.beginPath(); ctx.moveTo(sx - 16, my + 5); ctx.quadraticCurveTo(sx, my - 8, sx + 16, my + 5);
+  } else if (s.face === "sad") {
+    ctx.beginPath(); ctx.moveTo(sx - 16, my + 6); ctx.quadraticCurveTo(sx, my - 8, sx + 16, my + 6);
     ctx.strokeStyle = INK; ctx.lineWidth = 4.2; ctx.lineCap = "round"; ctx.stroke();
+  } else if (s.face === "asleep" || s.face === "tired") {
+    filledCircle(sx, my + 2, s.face === "asleep" ? 4.8 : 3.2, EYE_DARK);
   } else {
     inkLine(sx - 14, my, sx + 14, my, INK, 4.2);
   }
-  if (sweatOn) filledEllipse(rx - 18, -24 + (t * 28) % 26, 7.5, 12, 0.18, "#8fd6ff", INK, 2.5);
+  if (sweatOn || ["panic", "nervous"].includes(s.face)) filledEllipse(rx - 18, -24 + (t * 28) % 26, 7.5, 12, 0.18, "#8fd6ff", INK, 2.5);
 
   ctx.restore(); // head
   ctx.restore(); // torso
@@ -1537,7 +1595,7 @@ function drawScene(ts) {
 
 // ================================================================ Buttons
 document.querySelectorAll("[data-preset]").forEach(btn => {
-  btn.addEventListener("click", () => { state = { ...PRESETS[btn.dataset.preset] }; syncUI(); });
+  btn.addEventListener("click", () => { state = { ...BASE_STATE, ...PRESETS[btn.dataset.preset] }; syncUI(); });
 });
 document.getElementById("btnWalk").addEventListener("click", e => {
   walkOn = !walkOn; e.target.textContent = `Walk Cycle: ${walkOn ? "ON" : "OFF"}`; e.target.classList.toggle("active", walkOn);
