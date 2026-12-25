@@ -93,9 +93,11 @@ struct RigKey {
   double t = 0;
   double dur = 0.25;
   std::string ease = "inOut";
+  double settle = 0.07;
 
-  // Expression
+  // Expression & named pose
   std::string face;          // content, grin, smug, shock, nervous, angry, sad, suspicious, wink, happy, spot, wince
+  std::string pose;          // stand, relaxed, hipsHands, handOnHip, armsUp, wave, point, shrug, slump, think, strut
   std::optional<vec2> gaze;  // -1..1
   std::optional<double> browL, browR;
   std::string talk;          // "", "calm", "happy", "angry", "shout", "worried", "off"
@@ -108,15 +110,16 @@ struct RigKey {
   std::optional<double> pop;   // 0..1 jump/startle bounce
   std::optional<double> squat; // 0..1 knee bend
 
-  // Hand poses & targets (figure units from shoulder)
+  // Hand poses & targets (figure units from neck)
   std::optional<HandPose> handPoseL, handPoseR;
-  std::optional<vec2> handL, handR;     // local 2D target relative to torso center/neck
+  std::optional<vec2> handL, handR;     // local 2D target relative to neck
   std::optional<vec3> gripL, gripR;     // world-space 3D grip target
 
   // Locomotion
   std::optional<vec3> at;
   bool walk = false;
   double stride = 1.0;
+  double strut = 0.0;        // 0 = normal walk, 1 = proud chest-out strut
 
   // FX
   std::optional<double> sweat;

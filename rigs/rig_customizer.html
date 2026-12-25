@@ -214,6 +214,7 @@
     </div>
     <div class="transport">
       <button id="btnWalk">Walk Cycle: OFF</button>
+      <button id="btnStrut">Strut: OFF</button>
       <button id="btnTalk">Talk: OFF</button>
       <button id="btnBlink">Blink</button>
       <button id="btnPop">Pop Bounce</button>
@@ -281,6 +282,7 @@
     <div class="card">
       <h2>Hands &amp; Poses</h2>
       <div class="grid">
+        <div class="field full"><label>Named Pose Preset</label><select id="pose"></select></div>
         <div class="field full"><label>Hand Style</label><select id="handStyle"></select></div>
         <div class="field"><label>Left Hand Pose</label><select id="defaultHandL"></select></div>
         <div class="field"><label>Right Hand Pose</label><select id="defaultHandR"></select></div>
@@ -330,7 +332,8 @@ const ENUMS = {
   defaultHandR: ["Relaxed", "Open", "Point", "Fist", "Grip", "Peace", "ThumbsUp", "Wave"],
   lower: ["Pants", "Shorts", "Cargo", "Joggers", "Skirt"],
   shoes: ["Sneakers", "Boots", "Loafers", "Sandals", "Barefoot"],
-  face: ["content", "grin", "happy", "smug", "shock", "nervous", "suspicious", "wink", "angry", "sad", "wince"]
+  face: ["content", "grin", "happy", "smug", "shock", "nervous", "suspicious", "wink", "angry", "sad", "wince"],
+  pose: ["custom", "relaxed", "hipsHands", "handOnHip", "armsUp", "wave", "point", "shrug", "slump", "think", "strut"]
 };
 
 const PRESETS = {
@@ -342,7 +345,7 @@ const PRESETS = {
     handStyle: "Cartoon4", defaultHandL: "Relaxed", defaultHandR: "Relaxed",
     lower: "Pants", lowerCol: "#2e3550", lowerShade: "#1d2236", beltCol: "#4a3222",
     shoes: "Sneakers", shoeCol: "#d94534", soleCol: "#f4efe2", sockCol: "#f5f0e6",
-    face: "grin", yaw: 0, tilt: 0, lean: 0, squat: 0, raiseL: 0.0, raiseR: 0.0
+    face: "grin", pose: "custom", yaw: 0, tilt: 0, lean: 0, squat: 0, raiseL: 0.0, raiseR: 0.0
   },
   ivy: {
     name: "ivy_rig", scale: 0.96, torsoH: 190, shoulderW: 54, waistW: 48, hipW: 68, legLen: 242, armLen: 188,
@@ -387,7 +390,7 @@ const PRESETS = {
 };
 
 let state = { ...PRESETS.max };
-let walkOn = false, talkOn = false, sweatOn = false, guidesOn = true;
+let walkOn = false, strutOn = false, talkOn = false, sweatOn = false, guidesOn = true;
 let blinkUntil = 0, popStart = -10;
 
 const cv = document.getElementById("cv");
@@ -577,13 +580,16 @@ function sampleBowArm(sh, wr, sideSign, armLen, segs = 16) {
   return { pts, endTangent: Math.hypot(tx, ty) < 1e-3 ? { x: ax, y: ay } : { x: tx, y: ty } };
 }
 
-function sampleLegCurve(hip, ank, sideSign, squat, walkSwing, segs = 12) {
-  const midX = (hip.x + ank.x) * 0.5 + sideSign * (2.2 + 12 * squat) + walkSwing * 0.35;
-  const midY = (hip.y + ank.y) * 0.5 - 4 * squat;
+function sampleLegCurve(hip, ank, sideSign, squat, walkPower, strideDirX, air, strut, segs = 12) {
+  const midX = (hip.x + ank.x) * 0.5;
+  const midY = (hip.y + ank.y) * 0.5;
+  const fwdKnee = strideDirX * (6 + (22 + 14 * strut) * air) * walkPower;
+  const standOut = sideSign * (2.2 + 12 * squat) * (1 - walkPower * Math.abs(strideDirX) * 0.8);
+  const cx = midX + standOut + fwdKnee, cy = midY - 4 * squat - 8 * air * walkPower;
   const pts = [];
   for (let i = 0; i <= segs; i++) {
     const u = i / segs, r = 1 - u;
-    pts.push({ x: hip.x * r * r + midX * 2 * r * u + ank.x * u * u, y: hip.y * r * r + midY * 2 * r * u + ank.y * u * u });
+    pts.push({ x: hip.x * r * r + cx * 2 * r * u + ank.x * u * u, y: hip.y * r * r + cy * 2 * r * u + ank.y * u * u });
   }
   return pts;
 }
@@ -690,8 +696,29 @@ function drawHand(wr, ang, sideSign, style, pose, skin) {
   ctx.restore();
 }
 
-function drawShoe(ank, facingSign, s) {
-  ctx.save(); ctx.translate(ank.x, ank.y); ctx.scale(facingSign, 1);
+function hipBob(phaseRad, walkPower, strut) {
+  const high = Math.cos(phaseRad * 2 - 0.27 * 4 * Math.PI);
+  const beat = Math.abs(Math.sin(phaseRad * 2));
+  return ((8 - 7 * high) - 5 * beat * strut) * walkPower;
+}
+
+function poseTargets(name, s) {
+  const sh = s.shoulderW, bh = s.torsoH;
+  const p = { handL: { x: -sh - 16, y: bh - 12 }, handR: { x: sh + 16, y: bh - 12 }, poseL: s.defaultHandL, poseR: s.defaultHandR, lean: 0, tilt: 0, squat: 0 };
+  if (name === "hipsHands") { p.handL = { x: -s.waistW - 4, y: bh - 18 }; p.handR = { x: s.waistW + 4, y: bh - 18 }; p.poseL = p.poseR = "Fist"; }
+  else if (name === "handOnHip") { p.handR = { x: s.waistW + 4, y: bh - 18 }; p.poseR = "Fist"; }
+  else if (name === "armsUp") { p.handL = { x: -sh - 48, y: -76 }; p.handR = { x: sh + 48, y: -76 }; p.poseL = p.poseR = "Open"; p.tilt = -3; }
+  else if (name === "wave") { p.handR = { x: sh + 50, y: -82 }; p.poseR = "Wave"; }
+  else if (name === "point") { p.handR = { x: sh + 68, y: 12 }; p.poseR = "Point"; p.lean = 2; }
+  else if (name === "shrug") { p.handL = { x: -sh - 34, y: 26 }; p.handR = { x: sh + 34, y: 26 }; p.poseL = p.poseR = "Open"; p.tilt = -2; }
+  else if (name === "slump") { p.handL = { x: -20, y: bh + 12 }; p.handR = { x: 20, y: bh + 12 }; p.lean = 6; p.tilt = 8; p.squat = 0.08; }
+  else if (name === "think") { p.handL = { x: -28, y: bh - 8 }; p.handR = { x: 18, y: 8 }; p.poseR = "Fist"; p.tilt = 6; }
+  else if (name === "strut") { p.handL = { x: -sh - 24, y: bh - 26 }; p.handR = { x: sh + 24, y: bh - 26 }; p.lean = -3; }
+  return p;
+}
+
+function drawShoe(ank, facingSign, s, tiltRad = 0) {
+  ctx.save(); ctx.translate(ank.x, ank.y); ctx.rotate(tiltRad); ctx.scale(facingSign, 1);
   if (s.shoes === "Sneakers" || s.shoes === "Loafers") {
     roundRectPath(-10, -16, 20, 16, 4); ctx.fillStyle = INK; ctx.fill();
     roundRectPath(-7, -13, 14, 12, 3); ctx.fillStyle = s.sockCol; ctx.fill();
@@ -766,34 +793,47 @@ function drawScene(ts) {
   filledEllipse(cx, footY + 6, 86 * s.scale, 18 * s.scale, 0, "rgba(42,53,82,0.32)");
 
   const dtPop = t - popStart;
-  const pop = dtPop >= 0 && dtPop < 1.2 ? Math.exp(-7 * dtPop) * Math.sin(18 * dtPop) : 0;
-  const breath = Math.sin(t * 2.8) * 2.6;
-  const walkPhase = t * 7.5;
-  const strideX = walkOn ? Math.sin(walkPhase) * 48 : 0;
-  const liftL = walkOn ? Math.max(0, Math.cos(walkPhase)) * 22 : 0;
-  const liftR = walkOn ? Math.max(0, -Math.cos(walkPhase)) * 22 : 0;
+  const pop = dtPop >= 0 && dtPop < 0.8 ? (dtPop < 0.067 ? dtPop / 0.067 : 1 + 1.25 * Math.exp(-11 * (dtPop - 0.067)) * Math.sin(18 * (dtPop - 0.067))) * Math.max(0, 1 - dtPop / 0.8) : 0;
+  const breath = Math.sin(t * 2.8) * 1.9;
+  const walkPower = walkOn ? 1 : 0;
+  const strut = strutOn ? 0.9 : 0;
+  const walkPhase = t * (strutOn ? 7.6 : 6.4);
+  const bodyBobY = hipBob(walkPhase, walkPower, strut);
+  const headCounterY = -bodyBobY * 0.35;
+
+  const pSet = s.pose && s.pose !== "custom" ? poseTargets(s.pose, s) : null;
+  const activeLean = (pSet ? pSet.lean : s.lean) + (walkOn ? 3.5 - 7 * strut : 0) + Math.sin(t * 1.7 + 0.4) * 0.4;
+  const activeTilt = (pSet ? pSet.tilt : s.tilt) + (walkOn ? Math.sin(walkPhase) * (1.6 + 3.2 * strut) : 0) + Math.sin(t * 2.3 + 0.6) * 1.1;
+  const activeSquat = pSet ? pSet.squat : s.squat;
 
   ctx.save();
   ctx.translate(cx, footY);
   ctx.scale(scalePx, scalePx);
 
   const ankleY = -22;
-  const hipY = ankleY - s.legLen * (1 - 0.18 * s.squat);
-  const neckY = hipY - s.torsoH + breath - pop * 18;
-  const headC = { x: Math.sin(rad(s.lean)) * 18, y: neckY - HEAD_R * 0.96 };
+  const hipY = ankleY - s.legLen * (1 - 0.18 * activeSquat) + bodyBobY;
+  const neckY = hipY - s.torsoH + breath - pop * 16 + headCounterY;
+  const headC = { x: Math.sin(rad(activeLean)) * 16, y: neckY - HEAD_R * 0.94 };
 
-  // Continuous 2-pass legs (zero knee joint rings, zero ankle nubs)
+  // Continuous 2-pass legs with heel-strike & toe-pitch
   const hipOffX = s.hipW * 0.42;
-  const strideX = walkOn ? Math.sin(walkPhase) * 44 : 0;
-  const liftL = walkOn ? Math.max(0, Math.cos(walkPhase)) * 20 : 0;
-  const liftR = walkOn ? Math.max(0, -Math.cos(walkPhase)) * 20 : 0;
+  const swL = walkPower * Math.sin(walkPhase);
+  const swR = -swL;
+  const airL = walkPower * Math.max(0, Math.cos(walkPhase));
+  const airR = walkPower * Math.max(0, -Math.cos(walkPhase));
+  const strideReachX = 48;
+  const liftH = 24 + 18 * strut;
   const hipL = { x: -hipOffX, y: hipY + 4 }, hipR = { x: hipOffX, y: hipY + 4 };
-  const ankL = { x: -hipOffX - 4 + strideX, y: ankleY - liftL };
-  const ankR = { x: hipOffX + 4 - strideX, y: ankleY - liftR };
+  const ankL = { x: -hipOffX - 3 + swL * strideReachX, y: ankleY - airL * liftH };
+  const ankR = { x: hipOffX + 3 + swR * strideReachX, y: ankleY - airR * liftH };
+  const shoeTiltL = airL * (-0.28 * (swL >= 0 ? -1 : 1));
+  const shoeTiltR = airR * (-0.28 * (swR >= 0 ? -1 : 1));
+  const faceL = walkOn ? 1 : -1;
+  const faceR = 1;
 
-  const drawLeg = (hip, ank, sign, walkSw) => {
+  const drawLeg = (hip, ank, sign, walkSw, air, shoeTilt, shoeFace) => {
     const legEnd = { x: ank.x, y: ank.y - 10 };
-    const pts = sampleLegCurve(hip, legEnd, sign, s.squat, walkSw, 12);
+    const pts = sampleLegCurve(hip, legEnd, sign, activeSquat, walkPower, 1, air, strut, 12);
     if (s.lower === "Shorts" || s.lower === "Skirt") {
       drawCurvedStrip(pts, 10.5, 8.5, s.skin, "rgba(170,150,145,0.22)", 6.8, false);
       if (s.lower === "Shorts") drawCurvedStrip(pts.slice(0, 6), 21, 18.5, s.lowerCol, s.lowerShade, 7.6, false);
@@ -811,10 +851,15 @@ function drawScene(ts) {
       }
       if (s.lower === "Joggers") inkLine(legEnd.x - 12, legEnd.y + 2, legEnd.x + 12, legEnd.y + 2, s.lowerShade, 6);
     }
-    drawShoe(ank, sign, s);
+    drawShoe(ank, shoeFace, s, shoeTilt);
   };
-  drawLeg(hipL, ankL, -1, strideX);
-  drawLeg(hipR, ankR, 1, -strideX);
+  if (airL > airR) {
+    drawLeg(hipR, ankR, 1, swR, airR, shoeTiltR, faceR);
+    drawLeg(hipL, ankL, -1, swL, airL, shoeTiltL, faceL);
+  } else {
+    drawLeg(hipL, ankL, -1, swL, airL, shoeTiltL, faceL);
+    drawLeg(hipR, ankR, 1, swR, airR, shoeTiltR, faceR);
+  }
 
   if (s.lower === "Skirt") {
     ctx.beginPath();
@@ -826,14 +871,19 @@ function drawScene(ts) {
     for (let i = -2; i <= 2; i++) inkLine(i * 18, hipY + 10, i * 26, hipY + s.legLen * 0.52, s.lowerShade, 2.4);
   }
 
-  // Arms tucked BEHIND torso + rounded bean torso + head
-  ctx.save(); ctx.translate(0, hipY); ctx.rotate(rad(lean)); ctx.translate(0, -hipY);
+  // Arms tucked BEHIND torso (opposite counter-swing + named poses)
+  ctx.save(); ctx.translate(0, hipY); ctx.rotate(rad(activeLean)); ctx.translate(0, -hipY);
   const shW = s.shoulderW, wW = s.waistW, hW = s.hipW, H = hipY - neckY, shift = clamp(s.yaw, -1, 1) * 32;
   const shL = { x: -shW + 6, y: neckY + 24 }, shR = { x: shW - 6, y: neckY + 24 };
-  const swing = walkOn ? Math.sin(walkPhase) * 34 : 0;
+  const armSwingL = walkPower * Math.sin(walkPhase + Math.PI) * (36 + 18 * strut);
+  const armSwingR = walkPower * Math.sin(walkPhase) * (36 + 18 * strut);
+  const armLiftL = walkPower * Math.abs(Math.sin(walkPhase + Math.PI)) * (8 + 14 * strut);
+  const armLiftR = walkPower * Math.abs(Math.sin(walkPhase)) * (8 + 14 * strut);
   const wave = (s.defaultHandL === "Wave" ? Math.sin(t * 7) * 12 : 0);
-  const tL = { x: -shW - 18 - s.raiseL * 24 + wave, y: hipY - 12 - swing - s.raiseL * 190 };
-  const tR = { x: shW + 18 + s.raiseR * 24, y: hipY - 12 + swing - s.raiseR * 190 };
+  const baseHL = pSet ? { x: pSet.handL.x, y: neckY + pSet.handL.y } : { x: -shW - 18 - s.raiseL * 24 + wave, y: hipY - 12 - s.raiseL * 190 };
+  const baseHR = pSet ? { x: pSet.handR.x, y: neckY + pSet.handR.y } : { x: shW + 18 + s.raiseR * 24, y: hipY - 12 - s.raiseR * 190 };
+  const tL = { x: baseHL.x + armSwingL + Math.sin(t * 2.6) * 2, y: baseHL.y - armLiftL + Math.sin(t * 2.9) * 1.4 };
+  const tR = { x: baseHR.x + armSwingR - Math.sin(t * 2.6) * 2, y: baseHR.y - armLiftR + Math.sin(t * 2.9) * 1.4 };
 
   const drawArm = (sh, wr, sideSign, pose) => {
     const curve = sampleBowArm(sh, wr, sideSign, s.armLen, 16);
@@ -853,8 +903,8 @@ function drawScene(ts) {
     }
     drawHand(wr, Math.atan2(curve.endTangent.y, curve.endTangent.x), sideSign, s.handStyle, pose, s.skin);
   };
-  drawArm(shL, tL, -1, s.defaultHandL);
-  drawArm(shR, tR, 1, s.defaultHandR);
+  drawArm(shL, tL, -1, pSet ? pSet.poseL : s.defaultHandL);
+  drawArm(shR, tR, 1, pSet ? pSet.poseR : s.defaultHandR);
 
   const capLift = s.shoulder === "Padded" ? -10 : s.shoulder === "Square" ? -4 : s.shoulder === "Sloped" ? 9 : 2;
   const capOut = s.shoulder === "Padded" ? 10 : s.shoulder === "Square" ? 6 : 0;
@@ -938,7 +988,7 @@ function drawScene(ts) {
   }
 
   // Head, temple-wrapped hair & Ball eyes
-  ctx.save(); ctx.translate(headC.x, headC.y); ctx.rotate(rad(s.tilt));
+  ctx.save(); ctx.translate(headC.x, headC.y); ctx.rotate(rad(activeTilt));
   let rx = HEAD_R, ry = HEAD_R * 0.97;
   if (s.headShape === "Oval") { rx *= 0.92; ry *= 1.07; }
   if (s.headShape === "Pear") { rx *= 1.02; }
@@ -1131,6 +1181,9 @@ document.querySelectorAll("[data-preset]").forEach(btn => {
 });
 document.getElementById("btnWalk").addEventListener("click", e => {
   walkOn = !walkOn; e.target.textContent = `Walk Cycle: ${walkOn ? "ON" : "OFF"}`; e.target.classList.toggle("active", walkOn);
+});
+document.getElementById("btnStrut").addEventListener("click", e => {
+  strutOn = !strutOn; e.target.textContent = `Strut: ${strutOn ? "ON" : "OFF"}`; e.target.classList.toggle("active", strutOn);
 });
 document.getElementById("btnTalk").addEventListener("click", e => {
   talkOn = !talkOn; e.target.textContent = `Talk: ${talkOn ? "ON" : "OFF"}`; e.target.classList.toggle("active", talkOn);

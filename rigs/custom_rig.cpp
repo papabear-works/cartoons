@@ -142,11 +142,13 @@ BowCurve sampleBowArm(vec2 sh, vec2 wr, double sideSign, double armLen, int segs
   return out;
 }
 
-// Continuous quadratic Bezier leg path (zero knee joint circles or cowboy bowing)
-std::vector<vec2> sampleLegCurve(vec2 hip, vec2 ank, double sideSign, double squat, double walkSwing, int segs = 12) {
+// Continuous quadratic Bezier leg path (bends knees forward in walk direction when walking, straight when standing)
+std::vector<vec2> sampleLegCurve(vec2 hip, vec2 ank, double sideSign, double squat, double walkPower, double strideDirX, double air, double strut, int segs = 12) {
   vec2 mid = (hip + ank) * 0.5;
-  double outward = sideSign * (2.2 + 12.0 * squat) + walkSwing * 0.35;
-  vec2 ctrl = mid + vec2{outward, -4.0 * squat};
+  double side = std::fabs(strideDirX);
+  double fwdKnee = strideDirX * (6.0 + (22.0 + 14.0 * strut) * air) * walkPower;
+  double standOut = sideSign * (2.2 + 12.0 * squat) * (1.0 - walkPower * side * 0.8);
+  vec2 ctrl = mid + vec2{standOut + fwdKnee, -4.0 * squat - 8.0 * air * walkPower};
   std::vector<vec2> pts;
   pts.reserve(segs + 1);
   for (int i = 0; i <= segs; i++) {
@@ -338,11 +340,97 @@ void drawHand(Canvas& c, vec2 wrist, double dirAng, double sideSign, HandStyle s
   c.restore();
 }
 
+// ================================================================== walk & action kinematics helpers
+constexpr double LEAD = 2.0 / 30.0;  // pupils lead the head by 2 frames
+
+double reachWithSettle(const RigKey& k, double t, double speed, double bounce) {
+  double d = k.dur * speed;
+  double late = t - k.t - d;
+  if (d <= 0) return t < k.t ? 0.0 : 1.0;
+  if (late < 0) return ease(clamp((t - k.t) / d), k.ease);
+  return late < 0.6 ? 1.0 + k.settle * bounce * std::exp(-8.0 * late) * std::sin(20.0 * late) : 1.0;
+}
+
+double popAt(double u) {
+  if (u <= 0) return 0.0;
+  if (u < 0.067) return ease(u / 0.067, "out");
+  return 1.0 + 1.25 * std::exp(-11.0 * (u - 0.067)) * std::sin(18.0 * (u - 0.067));
+}
+
+double blinkAt(double u) {
+  if (u < -1e-6 || u > 0.0999) return 0.0;
+  return u < 0.0666 ? 1.0 : 0.5;
+}
+
+// Double-support hip bounce: drops when legs spread wide, rises smoothly over planted passing leg
+double hipBob(double phaseRad, double walkPower, double strut) {
+  double high = std::cos(phaseRad * 2.0 - 0.27 * 4.0 * PI);
+  double beat = std::abs(std::sin(phaseRad * 2.0));
+  return ((8.0 - 7.0 * high) - 5.0 * beat * strut) * walkPower;
+}
+
+struct PosePreset {
+  vec2 handL, handR;
+  HandPose poseL = HandPose::Relaxed, poseR = HandPose::Relaxed;
+  double lean = 0.0, tilt = 0.0, squat = 0.0;
+};
+
+PosePreset poseTargets(const std::string& name, const RigSpec& s) {
+  const double sh = s.shoulderW;
+  const double bh = s.torsoH;
+  PosePreset p;
+  p.handL = {-sh - 16.0, bh - 12.0};
+  p.handR = {sh + 16.0, bh - 12.0};
+
+  if (name == "hipsHands") {
+    p.handL = {-s.waistW - 4.0, bh - 18.0};
+    p.handR = {s.waistW + 4.0, bh - 18.0};
+    p.poseL = p.poseR = HandPose::Fist;
+  } else if (name == "handOnHip") {
+    p.handR = {s.waistW + 4.0, bh - 18.0};
+    p.poseR = HandPose::Fist;
+  } else if (name == "armsUp") {
+    p.handL = {-sh - 62.0, -64.0};
+    p.handR = {sh + 62.0, -64.0};
+    p.poseL = p.poseR = HandPose::Open;
+    p.tilt = -3.0;
+  } else if (name == "wave") {
+    p.handR = {sh + 76.0, -52.0};
+    p.poseR = HandPose::Wave;
+  } else if (name == "point") {
+    p.handR = {sh + 68.0, 12.0};
+    p.poseR = HandPose::Point;
+    p.lean = 2.0;
+  } else if (name == "shrug") {
+    p.handL = {-sh - 34.0, 26.0};
+    p.handR = {sh + 34.0, 26.0};
+    p.poseL = p.poseR = HandPose::Open;
+    p.tilt = -2.0;
+  } else if (name == "slump") {
+    p.handL = {-20.0, bh + 12.0};
+    p.handR = {20.0, bh + 12.0};
+    p.lean = 6.0;
+    p.tilt = 8.0;
+    p.squat = 0.08;
+  } else if (name == "think") {
+    p.handL = {-28.0, bh - 8.0};
+    p.handR = {18.0, 8.0};
+    p.poseR = HandPose::Fist;
+    p.tilt = 6.0;
+  } else if (name == "strut") {
+    p.handL = {-sh - 24.0, bh - 26.0};
+    p.handR = {sh + 24.0, bh - 26.0};
+    p.lean = -3.0;
+  }
+  return p;
+}
+
 // ================================================================== feet / shoes (2-pass silhouette, flush sole at y = +22)
 void drawShoe(Canvas& c, vec2 ankle, double facingSign, ShoeStyle style,
-              const std::string& shoeCol, const std::string& soleCol, const std::string& skin, const std::string& sockCol) {
+              const std::string& shoeCol, const std::string& soleCol, const std::string& skin, const std::string& sockCol, double tiltRad = 0.0) {
   c.save();
   c.translate(ankle.x, ankle.y);
+  c.rotate(tiltRad);
   c.scale(facingSign, 1.0);
 
   // Sock cuff sits above ankle inside shoe top (never pokes below sole!)
@@ -1171,7 +1259,7 @@ struct ModularActor::Impl {
     }
   }
 
-  void drawFrame(double t, const vec3& camPos, const vec3& worldPos) {
+  void drawFrame(double t, const Camera& cam, const vec3& worldPos, double heading) {
     Canvas& c = tex->c;
     c.clear();
     c.save();
@@ -1180,70 +1268,172 @@ struct ModularActor::Impl {
     const double cx = opt.texW * 0.5;
     const double footY = opt.texH * (1.0 - 0.14 / cardH);
 
+    // Evaluate action timeline with lead-follow (eyes -> head -> body) and overshoot settle
     std::string face = "content", talk;
     vec2 gaze{0, 0};
     double yaw = 0, lean = 0, tilt = 0, pop = 0, squat = 0, browL = 0, browR = 0, sweat = 0;
+    PosePreset basePose = poseTargets("relaxed", spec);
+    vec2 armTargetL = basePose.handL, armTargetR = basePose.handR;
     HandPose hPoseL = spec.defaultHandL, hPoseR = spec.defaultHandR;
-    std::optional<vec2> hTargetL, hTargetR;
+    std::optional<vec3> gripL, gripR;
+    double gripOnL = 0, gripOnR = 0;
+
     vec3 at = opt.at;
-    double walkPhase = 0, walkAmt = 0, blink = 0;
+    vec3 walkFrom = opt.at, walkTo = opt.at;
+    double walkPower = 0, walkDist = 0, walkTime = 0, walkStride = 1.0, walkStrut = 0.0;
+    bool walking = false;
+    double blink = 0;
 
     for (const auto& k : keys) {
       if (t < k.t) break;
-      double u = k.dur > 0 ? ease(clamp((t - k.t) / k.dur), k.ease) : 1.0;
+      double bodyW = reachWithSettle(k, t, 1.0, 1.0);
+      double headW = reachWithSettle(k, t - (k.gaze && k.yaw && k.dur > 0 ? LEAD : 0.0), 0.85, 1.0);
+      double lookW = reachWithSettle(k, t, 0.50, 1.5);
+      double browW = reachWithSettle(k, t, 0.75, 2.2);
+
+      if (!k.pose.empty()) {
+        PosePreset p = poseTargets(k.pose, spec);
+        armTargetL = armTargetL + (p.handL - armTargetL) * bodyW;
+        armTargetR = armTargetR + (p.handR - armTargetR) * bodyW;
+        if (bodyW > 0.45) {
+          hPoseL = p.poseL;
+          hPoseR = p.poseR;
+        }
+        lean = lerp(lean, p.lean, clamp(bodyW));
+        tilt = lerp(tilt, p.tilt, clamp(bodyW));
+        squat = lerp(squat, p.squat, clamp(bodyW));
+        if (!k.gripL) gripOnL = lerp(gripOnL, 0.0, clamp(bodyW));
+        if (!k.gripR) gripOnR = lerp(gripOnR, 0.0, clamp(bodyW));
+      }
       if (!k.face.empty()) face = k.face;
-      if (k.gaze) gaze = gaze + (*k.gaze - gaze) * u;
-      if (k.yaw) yaw = lerp(yaw, *k.yaw, u);
-      if (k.lean) lean = lerp(lean, *k.lean, u);
-      if (k.tilt) tilt = lerp(tilt, *k.tilt, u);
-      if (k.pop) pop = *k.pop * std::exp(-7.0 * std::max(0.0, t - k.t)) * std::sin(18.0 * std::max(0.0, t - k.t));
-      if (k.squat) squat = lerp(squat, *k.squat, u);
-      if (k.browL) browL = lerp(browL, *k.browL, u);
-      if (k.browR) browR = lerp(browR, *k.browR, u);
-      if (k.sweat) sweat = lerp(sweat, *k.sweat, u);
+      if (k.gaze) gaze = gaze + (*k.gaze - gaze) * clamp(lookW);
+      if (k.yaw) yaw = lerp(yaw, *k.yaw, headW);
+      if (k.lean) lean = lerp(lean, *k.lean, bodyW);
+      if (k.tilt) tilt = lerp(tilt, *k.tilt, headW);
+      if (k.pop) pop = lerp(pop, *k.pop, k.dur > 0 ? popAt(t - k.t) : 1.0);
+      if (k.squat) squat = lerp(squat, *k.squat, clamp(bodyW));
+      if (k.browL) browL = lerp(browL, *k.browL, browW);
+      if (k.browR) browR = lerp(browR, *k.browR, browW);
+      if (k.sweat) sweat = lerp(sweat, *k.sweat, clamp(bodyW));
       if (k.handPoseL) hPoseL = *k.handPoseL;
       if (k.handPoseR) hPoseR = *k.handPoseR;
-      if (k.handL) hTargetL = hTargetL ? (*hTargetL + (*k.handL - *hTargetL) * u) : *k.handL;
-      if (k.handR) hTargetR = hTargetR ? (*hTargetR + (*k.handR - *hTargetR) * u) : *k.handR;
+      if (k.handL) {
+        armTargetL = armTargetL + (*k.handL - armTargetL) * bodyW;
+        gripOnL = lerp(gripOnL, 0.0, clamp(bodyW));
+      }
+      if (k.handR) {
+        armTargetR = armTargetR + (*k.handR - armTargetR) * bodyW;
+        gripOnR = lerp(gripOnR, 0.0, clamp(bodyW));
+      }
+      if (k.gripL) {
+        gripL = k.gripL;
+        gripOnL = lerp(gripOnL, 1.0, clamp(bodyW));
+      }
+      if (k.gripR) {
+        gripR = k.gripR;
+        gripOnR = lerp(gripOnR, 1.0, clamp(bodyW));
+      }
       if (!k.talk.empty()) talk = (k.talk == "off") ? "" : k.talk;
       if (k.at) {
-        double wu = k.dur > 0 ? clamp((t - k.t) / k.dur) : 1.0;
-        at = mix(at, *k.at, wu);
-        if (k.walk && wu > 0 && wu < 1) {
-          walkAmt = 1.0;
-          walkPhase = t * 8.0 * k.stride;
+        vec3 prevAt = at;
+        double wu = k.dur > 0 ? ease(clamp((t - k.t) / k.dur), k.ease.empty() ? "linear" : k.ease) : 1.0;
+        at = mix(prevAt, *k.at, wu);
+        if (k.walk && k.dur > 0) {
+          double after = t - k.t - k.dur;
+          if (after < 0.25) {
+            walking = true;
+            walkFrom = prevAt;
+            walkTo = *k.at;
+            walkDist = length(walkTo - walkFrom) * wu;
+            walkTime = t - k.t;
+            walkStride = k.stride;
+            walkStrut = k.strut;
+            walkPower = smoothstep(0.0, 0.20, t - k.t) * (1.0 - smoothstep(0.0, 0.25, after));
+          }
         }
       }
     }
-    for (double bt : blinks) {
-      double d = t - bt;
-      if (d >= 0 && d < 0.11) blink = 1.0;
+
+    // Manual or automatic blinks + subtle restless eye micro-glances
+    for (double bt : blinks) blink = std::max(blink, blinkAt(t - bt));
+    for (const auto& k : keys) if (k.blink) blink = std::max(blink, blinkAt(t - k.t));
+    if (blinks.empty() && talk.empty()) {
+      double b = std::fmod(t + 1.37, 3.1);
+      if (b < 0.134) blink = std::max(blink, b < 0.034 ? 0.55 : b < 0.1 ? 1.0 : 0.5);
+    }
+    {
+      double q = (t + 0.7) / 0.85, n = std::floor(q), f = smoothstep(0.0, 0.07, q - n);
+      auto spot = [](double i) { return vec2{std::sin(i * 12.9) * 0.08, std::sin(i * 7.7 + 2.0) * 0.04}; };
+      gaze = gaze + spot(n - 1) + (spot(n) - spot(n - 1)) * f;
     }
 
-    double breath = std::sin(t * 2.8) * 2.2;
+    // Subtle organic breathing sway (never frozen)
+    double breath = std::sin(t * 2.8) * 1.9;
+    tilt += std::sin(t * 2.3 + 0.6) * 1.1 + std::sin(t * 5.7) * 0.3;
+    lean += std::sin(t * 1.7 + 0.4) * 0.4;
+
+    // -------------------------------------------------------------- Walk kinematics (camera-projected, distance-locked stride)
+    double walkPhase = 0.0;
+    double walkYaw = 0.0;
+    double strideDirX = 1.0, strideFwdZ = 0.0;
+    double bodyBobY = 0.0, headCounterY = 0.0;
+
+    if (walking && walkPower > 0.001) {
+      vec3 dir = length(walkTo - walkFrom) > 0.04 ? normalize(walkTo - walkFrom) : vec3{1, 0, 0};
+      vec3 camR{std::cos(heading), 0, -std::sin(heading)};
+      vec3 camF{std::sin(heading), 0, std::cos(heading)};
+      strideDirX = dot(dir, camR);
+      strideFwdZ = dot(dir, camF);
+      double side = std::fabs(strideDirX);
+
+      // Lock phase to distance traveled when moving (zero ice-skating!), else fallback to time
+      double cycles = (length(walkTo - walkFrom) > 0.04) ? (walkDist / (0.64 * std::max(0.3, walkStride))) : (walkTime * 1.65 * walkStride);
+      walkPhase = cycles * 2.0 * PI;
+
+      double faceWalk = clamp(std::atan2(strideDirX, strideFwdZ) / 0.95, -1.15, 1.15);
+      walkYaw = faceWalk * walkPower * 0.65;
+      yaw = clamp(yaw + walkYaw, -1.2, 1.2);
+      lean += strideDirX * 3.5 * walkPower - strideDirX * 7.0 * walkStrut * walkPower;
+      tilt += std::sin(walkPhase) * (1.6 + 3.2 * walkStrut) * walkPower;
+      bodyBobY = hipBob(walkPhase, walkPower, walkStrut);
+      headCounterY = -bodyBobY * 0.35;  // head stabilizes against hip bob
+      (void)side;
+    }
+
     c.translate(cx, footY);
     c.scale(pxPerUnit, pxPerUnit);
 
     const double ankleY = -22.0;
-    const double hipY = ankleY - spec.legLen * (1.0 - 0.18 * squat);
-    const double neckY = hipY - spec.torsoH + breath - pop * 16.0;
+    const double hipY = ankleY - spec.legLen * (1.0 - 0.18 * squat) + bodyBobY;
+    const double neckY = hipY - spec.torsoH + breath - pop * 16.0 + headCounterY;
     const vec2 headC{std::sin(rad(lean)) * 16.0, neckY - HEAD_R * 0.94};
 
-    // -------------------------------------------------------------- continuous 2-pass legs (no knee joint rings, no ankle nubs)
-    const double hipOffX = spec.hipW * 0.42;
-    const double strideX = walkAmt * std::sin(walkPhase) * 44.0;
-    const double liftL = walkAmt * std::max(0.0, std::cos(walkPhase)) * 20.0;
-    const double liftR = walkAmt * std::max(0.0, -std::cos(walkPhase)) * 20.0;
+    // -------------------------------------------------------------- continuous 2-pass legs with heel-strike & toe-pitch
+    const double sideWalk = walking ? std::fabs(strideDirX) * walkPower : 0.0;
+    const double hipOffX = spec.hipW * 0.42 * (1.0 - 0.55 * sideWalk);
+    const double swL = walkPower * std::sin(walkPhase);
+    const double swR = -swL;
+    const double airL = walkPower * std::max(0.0, std::cos(walkPhase));
+    const double airR = walkPower * std::max(0.0, -std::cos(walkPhase));
+
+    const double strideReachX = 46.0 * strideDirX;
+    const double strideReachZ = 14.0 * strideFwdZ;
+    const double liftHeight = 24.0 + 18.0 * walkStrut;
 
     vec2 hipL{-hipOffX, hipY + 4}, hipR{hipOffX, hipY + 4};
-    vec2 ankL{-hipOffX - 4 + strideX, ankleY - liftL};
-    vec2 ankR{hipOffX + 4 - strideX, ankleY - liftR};
-    // Leg curve terminates inside shoe collar (y - 10) so zero dark nubs poke beneath the sole
+    vec2 ankL{-hipOffX * (1.0 - 0.5 * sideWalk) + swL * strideReachX, ankleY - airL * liftHeight - swL * strideReachZ};
+    vec2 ankR{hipOffX * (1.0 - 0.5 * sideWalk) + swR * strideReachX, ankleY - airR * liftHeight - swR * strideReachZ};
     vec2 legEndL = ankL + vec2{0, -10};
     vec2 legEndR = ankR + vec2{0, -10};
 
-    auto drawLeg = [&](vec2 hip, vec2 legEnd, vec2 ank, double sideSign, double walkSw) {
-      auto legPts = sampleLegCurve(hip, legEnd, sideSign, squat, walkSw, 12);
+    // Foot pitches naturally when swinging in the air, stays flat when planted on ground
+    double shoeTiltL = airL * (-0.28 * strideDirX * (swL >= 0 ? -1.0 : 1.0));
+    double shoeTiltR = airR * (-0.28 * strideDirX * (swR >= 0 ? -1.0 : 1.0));
+    double faceL = (walking && std::fabs(strideDirX) > 0.35) ? (strideDirX >= 0 ? 1.0 : -1.0) : -1.0;
+    double faceR = (walking && std::fabs(strideDirX) > 0.35) ? (strideDirX >= 0 ? 1.0 : -1.0) : 1.0;
+
+    auto drawLeg = [&](vec2 hip, vec2 legEnd, vec2 ank, double sideSign, double air, double shoeTilt, double shoeFace) {
+      auto legPts = sampleLegCurve(hip, legEnd, sideSign, squat, walking ? walkPower : 0.0, strideDirX, air, walkStrut, 12);
       if (spec.lower == LowerStyle::Shorts || spec.lower == LowerStyle::Skirt) {
         drawCurvedStrip(c, legPts, 10.5, 8.5, spec.skin, "rgba(170,150,145,0.22)", 6.8, false);
         if (spec.lower == LowerStyle::Shorts) {
@@ -1254,7 +1444,6 @@ struct ModularActor::Impl {
         double wTop = spec.lower == LowerStyle::Cargo ? 22.0 : spec.lower == LowerStyle::Joggers ? 19.5 : 17.5;
         double wBot = spec.lower == LowerStyle::Joggers ? 11.5 : spec.lower == LowerStyle::Cargo ? 18.0 : 14.5;
         drawCurvedStrip(c, legPts, wTop, wBot, spec.lowerCol, spec.lowerShade, 7.8, false);
-        // Subtle vertical cloth grain, seam topstitch, and knee fold on pants
         inkLine(c, legPts[1], legPts[10], "rgba(255,255,255,0.12)", 1.3);
         drawTaperedWave(c, legPts[5] + vec2{-6, -2}, legPts[5] + vec2{-1, 2}, legPts[5] + vec2{3, 1}, legPts[5] + vec2{7, -1}, 1.2, 2.4, 0.4, "rgba(12,18,28,0.34)", 8);
         inkLine(c, {legEnd.x - wBot * 0.8, legEnd.y - 2}, {legEnd.x + wBot * 0.8, legEnd.y - 2}, "rgba(255,255,255,0.16)", 1.3);
@@ -1270,11 +1459,17 @@ struct ModularActor::Impl {
           inkLine(c, {legEnd.x - 12, legEnd.y + 2}, {legEnd.x + 12, legEnd.y + 2}, spec.lowerShade, 6.0);
         }
       }
-      drawShoe(c, ank, sideSign, spec.shoes, spec.shoeCol, spec.soleCol, spec.skin, spec.sockCol);
+      drawShoe(c, ank, shoeFace, spec.shoes, spec.shoeCol, spec.soleCol, spec.skin, spec.sockCol, shoeTilt);
     };
 
-    drawLeg(hipL, legEndL, ankL, -1.0, strideX);
-    drawLeg(hipR, legEndR, ankR, 1.0, -strideX);
+    // Draw swinging leg cleanly
+    if (airL > airR) {
+      drawLeg(hipR, legEndR, ankR, 1.0, airR, shoeTiltR, faceR);
+      drawLeg(hipL, legEndL, ankL, -1.0, airL, shoeTiltL, faceL);
+    } else {
+      drawLeg(hipL, legEndL, ankL, -1.0, airL, shoeTiltL, faceL);
+      drawLeg(hipR, legEndR, ankR, 1.0, airR, shoeTiltR, faceR);
+    }
 
     if (spec.lower == LowerStyle::Skirt) {
       c.beginPath();
@@ -1292,33 +1487,57 @@ struct ModularActor::Impl {
       for (int i = -2; i <= 2; i++) inkLine(c, {i * 18.0, hipY + 10}, {i * 26.0, hipY + spec.legLen * 0.52}, spec.lowerShade, 2.4);
     }
 
-    // -------------------------------------------------------------- arms tucked behind torso shoulders + torso + head
+    // -------------------------------------------------------------- arms (opposite counter-swing, depth-layered front/back + 3D grip)
     c.save();
     c.translate(0, hipY);
     c.rotate(rad(lean));
     c.translate(0, -hipY);
 
-    vec2 shL{-spec.shoulderW + 6.0, neckY + 24.0};
-    vec2 shR{spec.shoulderW - 6.0, neckY + 24.0};
-    double swing = walkAmt * std::sin(walkPhase) * 34.0;
-    vec2 defaultHL{-spec.shoulderW - 18.0, hipY - 12.0 - swing};
-    vec2 defaultHR{spec.shoulderW + 18.0, hipY - 12.0 + swing};
-    vec2 targetL = hTargetL ? (vec2{0, neckY} + *hTargetL) : defaultHL;
-    vec2 targetR = hTargetR ? (vec2{0, neckY} + *hTargetR) : defaultHR;
+    double shPull = sideWalk * 0.65;
+    vec2 shL{(-spec.shoulderW + 6.0) * (1.0 - shPull), neckY + 24.0};
+    vec2 shR{(spec.shoulderW - 6.0) * (1.0 - shPull), neckY + 24.0};
+
+    // During sideways walk, arms swing across a centered shoulder arc (matching people_poses.cpp)
+    double armSwingL = walkPower * std::sin(walkPhase + PI) * (38.0 + 18.0 * walkStrut) * strideDirX;
+    double armSwingR = walkPower * std::sin(walkPhase) * (38.0 + 18.0 * walkStrut) * strideDirX;
+    double armLiftL = walkPower * std::abs(std::sin(walkPhase + PI)) * (8.0 + 14.0 * walkStrut);
+    double armLiftR = walkPower * std::abs(std::sin(walkPhase)) * (8.0 + 14.0 * walkStrut);
+
+    double idleX = std::sin(t * 2.6 + 0.5) * 2.0;
+    double idleY = std::sin(t * 2.9 + 1.1) * 1.4;
+
+    vec2 walkRestL{lerp(armTargetL.x, 4.0 * strideDirX, sideWalk), armTargetL.y};
+    vec2 walkRestR{lerp(armTargetR.x, 4.0 * strideDirX, sideWalk), armTargetR.y};
+    vec2 targetL = vec2{0, neckY} + walkRestL + vec2{armSwingL + idleX, -armLiftL + idleY};
+    vec2 targetR = vec2{0, neckY} + walkRestR + vec2{armSwingR - idleX, -armLiftR + idleY};
+
+    // Project 3D world-space gripL/gripR onto the character card plane via camera ray
+    auto projectGrip = [&](std::optional<vec3> g, double on, vec2& target) {
+      if (!g || on <= 0.01) return;
+      vec3 X{std::cos(heading), 0, -std::sin(heading)};
+      vec3 Z{std::sin(heading), 0, std::cos(heading)};
+      vec3 ray = *g - cam.pos;
+      double q = dot(ray, Z);
+      if (std::fabs(q) < 1e-4) return;
+      double far = dot(worldPos - cam.pos, Z) / q;
+      if (far <= 0) return;
+      vec3 h = cam.pos + ray * far - worldPos;
+      vec2 want{dot(h, X) / (FIG_UNIT * spec.scale), -h.y / (FIG_UNIT * spec.scale)};
+      target = target + (want - target) * on;
+    };
+    projectGrip(gripL, gripOnL, targetL);
+    projectGrip(gripR, gripOnR, targetR);
 
     auto drawArm = [&](vec2 sh, vec2 wr, double sideSign, HandPose hp) {
       BowCurve curve = sampleBowArm(sh, wr, sideSign, spec.armLen, 16);
-      // 1. Smooth curvy black ink arm along the full quadratic Bezier (zero stiff joints)
       drawCurvedStrip(c, curve.pts, 6.0, 5.2, INK, "", 0.0, true);
 
-      // 2. Cover upper portion (or full arm) in sleeve garment along the exact same spline
       if (spec.sleeve != SleeveStyle::Sleeveless) {
         double frac = spec.sleeve == SleeveStyle::Long ? 1.0 : spec.sleeve == SleeveStyle::Rolled ? 0.56 : 0.36;
         int endIdx = std::max(2, (int)std::lround(frac * (curve.pts.size() - 1)));
         std::vector<vec2> sleevePts(curve.pts.begin(), curve.pts.begin() + endIdx + 1);
         double wEnd = spec.sleeve == SleeveStyle::Long ? 10.6 : 13.0;
         drawCurvedStrip(c, sleevePts, 13.5, wEnd, spec.topCol, spec.topShade, 6.6, true);
-        // Sleeve cloth weave flecks & subtle elbow fold
         int midIdx = (int)sleevePts.size() / 2;
         drawTaperedWave(c, sleevePts[midIdx] + vec2{-sideSign * 5, -3}, sleevePts[midIdx] + vec2{0, 2}, sleevePts[midIdx] + vec2{sideSign * 4, 2}, sleevePts[midIdx] + vec2{sideSign * 6, -2}, 1.2, 2.5, 0.4, "rgba(12,24,36,0.30)", 8);
         for (size_t k = 2; k + 2 < sleevePts.size(); k += 3) {
@@ -1339,19 +1558,35 @@ struct ModularActor::Impl {
       drawHand(c, wr, handAng, sideSign, spec.handStyle, hp, spec.skin);
     };
 
-    // Draw arms BEFORE torso so shoulder roots tuck seamlessly behind the jacket/coat silhouette
-    drawArm(shL, targetL, -1.0, hPoseL);
-    drawArm(shR, targetR, 1.0, hPoseR);
+    // During sideways walk, the near arm (side facing camera) draws IN FRONT of the torso; far arm behind
+    bool frontL = sideWalk > 0.35 && strideDirX < 0;
+    bool frontR = sideWalk > 0.35 && strideDirX > 0;
+    if (!frontL) drawArm(shL, targetL, -1.0, hPoseL);
+    if (!frontR) drawArm(shR, targetR, 1.0, hPoseR);
 
     drawTorsoAndShoulders(c, spec, neckY, hipY, yaw);
+
+    if (frontL) drawArm(shL, targetL, -1.0, hPoseL);
+    if (frontR) drawArm(shR, targetR, 1.0, hPoseR);
+
     drawHeadAndFace(c, spec, headC, yaw, tilt, face, gaze, blink, browL, browR, talk, t, sweat);
 
     c.restore();
     c.restore();
 
     tex->dirty = true;
-    (void)camPos;
-    (void)worldPos;
+  }
+
+  vec3 posAt(double t) const {
+    vec3 at = opt.at;
+    for (const auto& k : keys) {
+      if (t < k.t) break;
+      if (k.at) {
+        double wu = k.dur > 0 ? ease(clamp((t - k.t) / k.dur), k.ease.empty() ? "linear" : k.ease) : 1.0;
+        at = mix(at, *k.at, wu);
+      }
+    }
+    return at;
   }
 };
 
@@ -1381,13 +1616,15 @@ void ModularActor::live(World& w) {
 }
 
 void ModularActor::update(double t, World& w) {
-  vec3 p = node->pos;
+  vec3 p = impl->posAt(t);
+  node->pos = p;
   vec3 to = w.cam.pos - p;
   double d = std::remainder(std::atan2(to.x, to.z) - impl->opt.base, 2 * PI);
   double off = clamp(d * (1.0 - impl->opt.turn), -0.2, 0.2);
-  impl->pivot->rot = quat::axis({0, 1, 0}, impl->opt.base + d - off);
+  double heading = impl->opt.base + d - off;
+  impl->pivot->rot = quat::axis({0, 1, 0}, heading);
 
-  impl->drawFrame(t, w.cam.pos, p);
+  impl->drawFrame(t, w.cam, p, heading);
 }
 
 }  // namespace studio::rig
