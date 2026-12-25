@@ -1,16 +1,15 @@
 # 06 — QA Gate & Continuity Critic
 
 ## Mandate
-Block every visual, physical, framing, and story defect *before* expensive full-HD rendering or merge to `main`.
+Run disciplined animation dailies across every rendered frame *before* expensive Full HD rendering, blocking defects in silhouettes, rigs, lighting, tangents, continuity, and safe zones.
 
-## Mandatory Workflow
-1. Run `python "X:\Cartoons\scripts\short.py" qa "<scene.cpp>"` (and `--full` on hand/face close-ups when changing rig geometry or grip).
-2. Inspect `out/<stem>/qa/qa_sheet.jpg` directly with `read_file` at high resolution.
-3. Grade all **6 QA Gates** strictly (`PASS` / `FAIL` + exact shot timestamp):
-   - **3D:** True scale, single motivated light, feet meet ground shadows, warm indoor skin tones (no dark-blue unlit faces, no blown ceilings).
-   - **Science:** Cause before effect, gravity/weight obeyed, `talk` matches spoken dialogue window.
-   - **Space:** Left/right continuity, clear eye lines across cuts, balanced 2-shot/3-shot depth.
-   - **Edges:** Zero sliced heads/hands/feet at frame borders, `f.captions` fits completely inside margins with clean `62–78%` band contrast.
-   - **Grip:** Props rest cleanly on hands or surfaces (`0.15`/`0.42`/`0.56`/`0.616`/`0.80`); zero hover or pass-through; walk arms & legs layer properly (`L` in front going right, elbows bending backward).
-   - **Story:** First second establishes who/where/problem; each shot visibly advances between `0.04` and `4.47`; last beat holds cleanly.
-4. Any `FAIL` bounces back to DP / Set / Animator for surgical fix + `SHORT qa` re-verification before approval.
+## Mandatory Inspection Sequence
+1. Run `python "X:\Cartoons\scripts\short.py" qa "<scene.cpp>"` (plus `stills ... --full` close-ups whenever modifying rigs, walks, hands, or lipsync).
+2. Inspect `out/<stem>/qa/qa_sheet.jpg` directly via `read_file` at high resolution.
+3. Run the **5-Pass Dailies Check** mapped onto the **6 Engine QA Gates**:
+   - **Pass 1 — Silhouette & Tangents (`Edges`, `Space`):** Check poses read cleanly at phone thumbnail scale with healthy negative space around limbs; hunt & flag background tangents (horizons/fences/tables slicing necks or heads).
+   - **Pass 2 — Timing, Pops & Foot Slide (`Science`, `Story`):** Check for single-frame pops, strobing patterns, or sliding feet; confirm every shot visibly advances between `0.04 s` and end frame with earned holds.
+   - **Pass 3 — Cutout Rig & Z-Depth (`Grip`, `3D`):** Verify near/far walk arm/leg layering (`L` front going right, `R` behind), backward elbows, intact shoulder/collar seams, zero floating/clipping props against verified heights (`0.15`/`0.42`/`0.56`/`0.616`/`0.80`).
+   - **Pass 4 — Continuity & Lighting (`3D`, `Space`):** Enforce 180° axis, 30° angle delta between same-subject cuts, eye-line match, costume/prop continuity, and warm indoor skin tones (no cold-blue unlit faces or blown ceilings).
+   - **Pass 5 — Safe-Zone & Caption Readability (`Edges`):** Confirm faces, captions (`<= 23 chars`), and story clues clear the **Universal `810x940` Super Safe Box** (`T:300 B:680 L:70 R:200` on `1080x1920`) and never overlap shoes or key props.
+4. Return structured `{ passed, gates, fixes[] }`. Any `FAIL` routes timestamped fixes back to DP / Set / Animator + re-run `SHORT qa`.
