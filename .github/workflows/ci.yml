@@ -1,0 +1,131 @@
+name: Studio CI
+
+on:
+  push:
+    branches: [main, "feat/**", "fix/**", "proj/**"]
+  pull_request:
+    branches: [main]
+
+jobs:
+  validate-studio:
+    name: Validate films, timings, voice scripts & rigs
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Check film structure, timing & voice scripts
+        run: |
+          python3 - <<'PY'
+          import re, sys
+          from pathlib import Path
+
+          errors = []
+          films_dir = Path("films")
+          valid_emotions = {"neutral", "calm", "happy", "excited", "surprised", "angry", "scared", "sad", "shout"}
+
+          for film in sorted(p for p in films_dir.iterdir() if p.is_dir()):
+              name = film.name
+              cpp = film / f"{name}.cpp"
+              timing = film / f"{name}_timing.txt"
+              voice = film / f"{name}_voice.txt"
+
+              if not cpp.exists():
+                  errors.append(f"{film}: missing {cpp.name}")
+                  continue
+              src = cpp.read_text(encoding="utf-8")
+              if f"RK_SCENE({name})" not in src:
+                  errors.append(f"{cpp}: missing RK_SCENE({name})")
+
+              shots = set()
+              if timing.exists():
+                  for no, raw in enumerate(timing.read_text(encoding="utf-8").splitlines(), 1):
+                      line = raw.split("#", 1)[0].strip()
+                      if not line:
+                          continue
+                      parts = line.split()
+                      if len(parts) < 2:
+                          errors.append(f"{timing}:{no}: expected 'name seconds [speed]'")
+                          continue
+                      try:
+                          dur = float(parts[1])
+                          if dur < 0:
+                              errors.append(f"{timing}:{no}: negative duration {dur}")
+                      except ValueError:
+                          errors.append(f"{timing}:{no}: invalid duration '{parts[1]}'")
+                      shots.add(parts[0])
+
+              if voice.exists():
+                  for no, raw in enumerate(voice.read_text(encoding="utf-8-sig").splitlines(), 1):
+                      s = raw.strip()
+                      if not s or s.startswith("#") or s.lower().startswith("@ref"):
+                          continue
+                      parts = [p.strip() for p in s.split("|")]
+                      if len(parts) < 4:
+                          errors.append(f"{voice}:{no}: expected 'shot | emotion | options | text'")
+                          continue
+                      shot, emo = parts[0], parts[1].lower()
+                      if emo not in valid_emotions:
+                          errors.append(f"{voice}:{no}: unknown emotion '{emo}'")
+                      if shot != "-" and shots and shot not in shots:
+                          errors.append(f"{voice}:{no}: shot '{shot}' not found in {timing.name}")
+
+          rigs_dir = Path("rigs")
+          if rigs_dir.exists():
+              for hdr in sorted(rigs_dir.glob("*.h")):
+                  if "#pragma once" not in hdr.read_text(encoding="utf-8"):
+                      errors.append(f"{hdr}: missing #pragma once")
+              for src_file in sorted(rigs_dir.glob("*.cpp")):
+                  if not src_file.read_text(encoding="utf-8").strip():
+                      errors.append(f"{src_file}: empty source file")
+
+          if errors:
+              print("Validation failed:")
+              for e in errors:
+                  print("  -", e)
+              sys.exit(1)
+          print("All studio films, timings, voice scripts, and rigs validated successfully.")
+          PY
+
+      - name: Check C++ syntax balance (braces/parens)
+        run: |
+          python3 - <<'PY'
+          import sys
+          from pathlib import Path
+
+          files = list(Path("films").rglob("*.cpp")) + list(Path("rigs").rglob("*.cpp")) + list(Path("rigs").rglob("*.h"))
+          failed = False
+          for f in sorted(files):
+              text = f.read_text(encoding="utf-8")
+              # strip // comments and string literals lightly
+              cleaned = []
+              i, n = 0, len(text)
+              while i < n:
+                  if text[i:i+2] == "//":
+                      while i < n and text[i] != "\n":
+                          i += 1
+                  elif text[i:i+2] == "/*":
+                      end = text.find("*/", i + 2)
+                      i = n if end == -1 else end + 2
+                  elif text[i] == '"':
+                      i += 1
+                      while i < n and text[i] != '"':
+                          if text[i] == "\\":
+                              i += 1
+                          i += 1
+                      i += 1
+                  else:
+                      cleaned.append(text[i])
+                      i += 1
+              s = "".join(cleaned)
+              if s.count("{") != s.count("}") or s.count("(") != s.count(")"):
+                  print(f"Unbalanced delimiters in {f}: {{={s.count('{')}/{s.count('}')}, (={s.count('(')}/{s.count(')')}")
+                  failed = True
+          if failed:
+              sys.exit(1)
+          print(f"Delimiter check passed for {len(files)} C++ file(s).")
+          PY
