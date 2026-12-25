@@ -129,23 +129,58 @@ STR_SCHEMA = {"type": "string"}
 async def run():
     log(f"Starting Cinematic Crew ({mode}) for film '{film}'")
 
-    if mode == "produce":
-        phase("1. Story Architect")
-        story_ref = (SKILL_DIR / "01_story_architect.md").read_text(encoding="utf-8")
-        story_plan = await agent(
-            role="Story Architect",
-            model="inherit",
-            schema=STORY_SCHEMA,
-            prompt=(
-                f"{story_ref}\n\n"
-                f"Create the shot-by-shot story blueprint for film '{film}'.\n"
-                f"Brief: {brief}\n"
-                "Rules: captions <= 23 chars; film >= 10 s for Meta Reels; shot lines under 16 words so TTS finishes inside each shot; include upfront compliance_notes (COPPA, originality delta, disclosure, rights) AND virality_plan (0-1.5s hook, curiosity loop, DM-share trigger, rewatch bridge, title)."
-            ),
+    if mode == "audit":
+        phase("Audit Fan-Out (Non-Destructive Specialists)")
+        dp_ref = (SKILL_DIR / "02_dp_lighting.md").read_text(encoding="utf-8")
+        set_ref = (SKILL_DIR / "03_set_prop_designer.md").read_text(encoding="utf-8")
+        anim_ref = (SKILL_DIR / "04_character_animator.md").read_text(encoding="utf-8")
+        voice_ref = (SKILL_DIR / "05_voice_sound.md").read_text(encoding="utf-8")
+        qa_ref = (SKILL_DIR / "06_qa_critic.md").read_text(encoding="utf-8")
+        comp_ref = (SKILL_DIR / "08_platform_compliance.md").read_text(encoding="utf-8")
+        vir_ref = (SKILL_DIR / "09_growth_virality.md").read_text(encoding="utf-8")
+
+        qa_sheet = f"{ROOT_DIR.as_posix()}/films/{film}/out/{film}/qa/qa_sheet.jpg"
+        audit_items = [
+            ("DP & Lighting Audit", STR_SCHEMA, f"{dp_ref}\n\nAudit camera, lighting ratios, Kelvin contrast, 180/30 rules, and 810x940 safe zones for '{SCENE_CPP}' and '{qa_sheet}'. Brief: {brief}"),
+            ("Set & Prop Audit", STR_SCHEMA, f"{set_ref}\n\nAudit FG/MG/BG depth, value hierarchy, tangents, and prop contact heights for '{SCENE_CPP}' and '{qa_sheet}'. Brief: {brief}"),
+            ("2.5D Animator Audit", STR_SCHEMA, f"{anim_ref}\n\nAudit walk phases, near/far arm/leg order, elbows, shoulders, silhouettes, and lipsync for '{SCENE_CPP}' and '{qa_sheet}'. Brief: {brief}"),
+            ("Voice & Sound Audit", STR_SCHEMA, f"{voice_ref}\n\nAudit '{film}_voice.txt' parameters, LUFS/dBTP targets, phrasing, and overrun risks in '{ROOT_DIR.as_posix()}/films/{film}/'. Brief: {brief}"),
+            ("QA Critic Audit", QA_SCHEMA, f"{qa_ref}\n\nInspect '{qa_sheet}' via read_file across all 5 dailies passes and 6 engine QA gates. Brief: {brief}"),
+            ("Platform Compliance Audit", COMPLIANCE_SCHEMA, f"{comp_ref}\n\nAudit '{SCENE_CPP}', '{film}_timing.txt', '{film}_voice.txt', and '{qa_sheet}' against YouTube YPP/Shorts & Meta Content Monetization. Brief: {brief}"),
+            ("Virality & Algorithm Audit", VIRALITY_SCHEMA, f"{vir_ref}\n\nScore '{SCENE_CPP}', '{film}_timing.txt', '{film}_voice.txt', and '{qa_sheet}' on the 100-pt rubric. Brief: {brief}"),
+        ]
+        results = await parallel(
+            audit_items,
+            lambda item: agent(role=item[0], model="inherit", schema=item[1], prompt=item[2]),
         )
-        log("Story locked:", story_plan["title"], "| shots:", len(story_plan["shots"]))
-    else:
-        story_plan = {"title": film, "brief": brief, "mode": "audit"}
+        dp_a, set_a, anim_a, voice_a, qa_a, comp_a, vir_a = results
+        log("Audit complete | QA passed:", qa_a["passed"], "| Compliance:", comp_a["approved"], "| Virality:", f"{vir_a['score']}/100")
+        return {
+            "film": film,
+            "mode": "audit",
+            "dp": dp_a,
+            "set_props": set_a,
+            "animation": anim_a,
+            "voice": voice_a,
+            "qa": qa_a,
+            "compliance": comp_a,
+            "virality": vir_a,
+        }
+
+    phase("1. Story Architect")
+    story_ref = (SKILL_DIR / "01_story_architect.md").read_text(encoding="utf-8")
+    story_plan = await agent(
+        role="Story Architect",
+        model="inherit",
+        schema=STORY_SCHEMA,
+        prompt=(
+            f"{story_ref}\n\n"
+            f"Create the shot-by-shot story blueprint for film '{film}'.\n"
+            f"Brief: {brief}\n"
+            "Rules: use But/Therefore causality; captions <= 23 chars; film >= 10 s for Meta Reels; shot lines under 16 words so TTS finishes inside each shot; include upfront compliance_notes (COPPA, originality delta, disclosure, rights) AND virality_plan (0-1.5s hook, curiosity loop, DM-share trigger, rewatch bridge, title)."
+        ),
+    )
+    log("Story locked:", story_plan["title"], "| shots:", len(story_plan["shots"]))
 
     phase("2. Pre-Production Specialists (Parallel)")
     dp_ref = (SKILL_DIR / "02_dp_lighting.md").read_text(encoding="utf-8")
