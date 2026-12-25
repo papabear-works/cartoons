@@ -442,7 +442,7 @@ void drawShoe(Canvas& c, vec2 ankle, double facingSign, ShoeStyle style,
   c.scale(facingSign, 1.0);
 
   // Sock cuff sits above ankle inside shoe top (never pokes below sole!)
-  if (style == ShoeStyle::Sneakers || style == ShoeStyle::Loafers) {
+  if (style == ShoeStyle::Sneakers || style == ShoeStyle::Loafers || style == ShoeStyle::SlipOns) {
     c.beginPath();
     c.roundRect(-10, -16, 20, 16, 4);
     c.fillStyle(INK);
@@ -529,6 +529,83 @@ void drawShoe(Canvas& c, vec2 ankle, double facingSign, ShoeStyle style,
     c.fillStyle(soleCol);
     c.fill();
     for (int i = 0; i < 3; i++) inkLine(c, {3.0, -14.0 + i * 6.5}, {12.0, -14.0 + i * 6.5}, soleCol, 2.2);
+    c.restore();
+    return;
+  }
+
+  if (style == ShoeStyle::HighTops) {
+    for (int pass = 0; pass < 2; pass++) {
+      double p = pass == 0 ? 3.8 : 0.0;
+      c.beginPath();
+      c.roundRect(-16 - p, -20 - p, 28 + p * 2, 34 + p * 2, 7 + p);
+      c.fillStyle(pass == 0 ? INK : shoeCol);
+      c.fill();
+      c.beginPath();
+      c.roundRect(-16 - p, -4 - p, 54 + p * 2, 22 + p * 2, 10 + p);
+      c.fillStyle(pass == 0 ? INK : shoeCol);
+      c.fill();
+    }
+    c.beginPath();
+    c.roundRect(-15, -21, 26, 7, 3);
+    c.fillStyle(soleCol);
+    c.fill();
+    c.beginPath();
+    c.roundRect(-16, 12, 54, 9, 3.5);
+    c.fillStyle(INK);
+    c.fill();
+    c.beginPath();
+    c.roundRect(-13, 13.5, 48, 5.5, 2.5);
+    c.fillStyle(soleCol);
+    c.fill();
+    filledEllipse(c, 28, 10, 8, 5.5, 0, soleCol);
+    for (int i = 0; i < 3; i++) inkLine(c, {2.0, -10.0 + i * 6.0}, {12.0, -8.0 + i * 6.0}, soleCol, 2.2);
+    c.restore();
+    return;
+  }
+
+  if (style == ShoeStyle::Heels) {
+    for (int pass = 0; pass < 2; pass++) {
+      double p = pass == 0 ? 3.5 : 0.0;
+      c.beginPath();
+      c.roundRect(-13 - p, -3 - p, 44 + p * 2, 16 + p * 2, 8 + p);
+      c.fillStyle(pass == 0 ? INK : skin);
+      c.fill();
+      c.beginPath();
+      c.moveTo(-15 - p, 4 - p);
+      c.lineTo(36 + p, 8 - p);
+      c.quadraticCurveTo(40 + p, 19 + p, 24, 20 + p);
+      c.lineTo(-4, 17 + p);
+      c.lineTo(-7, 21 + p);
+      c.lineTo(-15 - p, 21 + p);
+      c.closePath();
+      c.fillStyle(pass == 0 ? INK : shoeCol);
+      c.fill();
+    }
+    inkLine(c, {-4, 4}, {8, 8}, shoeCol, 3.2);
+    c.restore();
+    return;
+  }
+
+  if (style == ShoeStyle::SlipOns) {
+    for (int pass = 0; pass < 2; pass++) {
+      double p = pass == 0 ? 3.5 : 0.0;
+      c.beginPath();
+      c.roundRect(-16 - p, -4 - p, 52 + p * 2, 22 + p * 2, 10 + p);
+      c.fillStyle(pass == 0 ? INK : shoeCol);
+      c.fill();
+    }
+    c.beginPath();
+    c.roundRect(-15, 11, 50, 10, 4);
+    c.fillStyle(INK);
+    c.fill();
+    c.beginPath();
+    c.roundRect(-12, 12.5, 44, 6, 3);
+    c.fillStyle(soleCol);
+    c.fill();
+    c.beginPath();
+    c.roundRect(1, -2, 13, 9, 4);
+    c.fillStyle(soleCol);
+    c.fill();
     c.restore();
     return;
   }
@@ -796,6 +873,121 @@ void drawTorsoAndShoulders(Canvas& c, const RigSpec& s, double neckY, double hip
       for (int i = -1; i <= 1; i++) filledCircle(c, shift + i * 16.0, hipY + 8, 3.0, s.trimCol, INK, 1.4);
       break;
     }
+    case UpperStyle::Suit: {
+      // Crisp white V-shirt + necktie + notched lapels + pocket square + buttons
+      c.beginPath();
+      c.moveTo(shift - 22, neckY - 12);
+      c.lineTo(shift + 22, neckY - 12);
+      c.lineTo(shift, neckY + 72);
+      c.closePath();
+      c.fillStyle(s.topAccent);
+      c.fill();
+      c.strokeStyle(INK);
+      c.lineWidth(2.4);
+      c.stroke();
+      // Necktie
+      c.beginPath();
+      c.moveTo(shift - 6, neckY - 8);
+      c.lineTo(shift + 6, neckY - 8);
+      c.lineTo(shift + 8, neckY + 42);
+      c.lineTo(shift, neckY + 58);
+      c.lineTo(shift - 8, neckY + 42);
+      c.closePath();
+      c.fillStyle(s.trimCol);
+      c.fill();
+      c.strokeStyle(INK);
+      c.lineWidth(2.0);
+      c.stroke();
+      // Notched lapels
+      for (double sx : {-1.0, 1.0}) {
+        c.beginPath();
+        c.moveTo(shift + sx * 22, neckY - 12);
+        c.lineTo(shift + sx * 38, neckY + 18);
+        c.lineTo(shift + sx * 22, neckY + 38);
+        c.lineTo(shift + sx * 2, neckY + 72);
+        c.closePath();
+        c.fillStyle(s.topShade);
+        c.fill();
+        c.strokeStyle(INK);
+        c.lineWidth(2.4);
+        c.stroke();
+      }
+      inkLine(c, {shift, neckY + 72}, {shift, hipY + 22}, INK, 2.8);
+      for (int i = 0; i < 2; i++) filledCircle(c, shift + 8, neckY + 96 + i * 28, 4.0, s.trimCol, INK, 1.8);
+      // Chest pocket square
+      c.beginPath();
+      c.moveTo(shift + 18, neckY + 46);
+      c.lineTo(shift + 28, neckY + 36);
+      c.lineTo(shift + 38, neckY + 46);
+      c.closePath();
+      c.fillStyle(s.topAccent);
+      c.fill();
+      inkLine(c, {shift + 16, neckY + 46}, {shift + 40, neckY + 46}, INK, 2.6);
+      break;
+    }
+    case UpperStyle::Vest: {
+      // Contrasting shirt collar & upper bib + tailored waistcoat + buttons + welt pockets
+      c.fillStyle(s.topAccent);
+      c.fillRect(-hW - 10, neckY - 14, (hW + 10) * 2, H * 0.24);
+      c.beginPath();
+      c.moveTo(shift - 22, neckY - 12);
+      c.lineTo(shift + 22, neckY - 12);
+      c.lineTo(shift, neckY + 58);
+      c.closePath();
+      c.fillStyle(s.topAccent);
+      c.fill();
+      c.strokeStyle(INK);
+      c.lineWidth(2.4);
+      c.stroke();
+      inkLine(c, {shift, neckY + 58}, {shift, hipY + 22}, INK, 2.6);
+      for (int i = 0; i < 3; i++) filledCircle(c, shift, neckY + 76 + i * 24, 3.8, s.trimCol, INK, 1.8);
+      for (double sx : {-1.0, 1.0}) {
+        inkLine(c, {shift + sx * 18, hipY - 36}, {shift + sx * 38, hipY - 36}, s.topShade, 3.8);
+      }
+      break;
+    }
+    case UpperStyle::DressShirt: {
+      // Pointed collar flaps + vertical button placket + pocket
+      for (double sx : {-1.0, 1.0}) {
+        c.beginPath();
+        c.moveTo(shift, neckY + 14);
+        c.lineTo(shift + sx * 24, neckY - 10);
+        c.lineTo(shift + sx * 28, neckY + 18);
+        c.closePath();
+        c.fillStyle(s.topAccent);
+        c.fill();
+        c.strokeStyle(INK);
+        c.lineWidth(2.4);
+        c.stroke();
+      }
+      inkLine(c, {shift, neckY + 14}, {shift, hipY + 22}, s.topShade, 3.0);
+      for (int i = 0; i < 4; i++) filledCircle(c, shift, neckY + 34 + i * 30, 3.2, s.trimCol, INK, 1.6);
+      c.beginPath();
+      c.roundRect(shift + 16, neckY + 46, 22, 24, 4);
+      c.fillStyle(s.topShade);
+      c.fill();
+      c.strokeStyle(INK);
+      c.lineWidth(2.0);
+      c.stroke();
+      break;
+    }
+    case UpperStyle::Tank: {
+      // Deep scoop collarbone cutout showing skin + athletic trim
+      c.beginPath();
+      c.moveTo(shift - 26, neckY - 14);
+      c.quadraticCurveTo(shift, neckY + 42, shift + 26, neckY - 14);
+      c.closePath();
+      c.fillStyle(s.skin);
+      c.fill();
+      c.strokeStyle(s.trimCol);
+      c.lineWidth(5.5);
+      c.stroke();
+      c.strokeStyle(INK);
+      c.lineWidth(2.6);
+      c.stroke();
+      inkLine(c, {-wW * 0.45, neckY + H * 0.44}, {wW * 0.45, neckY + H * 0.44}, s.trimCol, 4.5);
+      break;
+    }
     case UpperStyle::Tee:
     default: {
       c.beginPath();
@@ -1051,13 +1243,17 @@ void drawHeadAndFace(Canvas& c, const RigSpec& s, vec2 headC, double yaw, double
     }
   };
 
-  // Back hair layer (wraps behind ears/skull; Bob flares at sides, never like a chinstrap under the chin)
-  if (s.hair == HairStyle::Bob) {
-    filledEllipse(c, -yaw * 10, -2, rx + 20, ry + 4, 0, INK);
-    filledEllipse(c, -yaw * 10, -2, rx + 13, ry - 3, 0, s.hairDark);
+  // Back hair layer (wraps behind ears/skull; side curtains flare cleanly at sides, never like a chinstrap under the chin)
+  if (s.hair == HairStyle::Bob || s.hair == HairStyle::LongWavy) {
+    bool isLong = (s.hair == HairStyle::LongWavy);
+    filledEllipse(c, -yaw * 10, -2, rx + (isLong ? 22 : 20), ry + 4, 0, INK);
+    filledEllipse(c, -yaw * 10, -2, rx + (isLong ? 15 : 13), ry - 3, 0, s.hairDark);
     for (double sx : {-1.0, 1.0}) {
-      filledEllipse(c, sx * (rx - 4) - yaw * 8, 42, 26, 46, sx * -0.15, INK);
-      filledEllipse(c, sx * (rx - 4) - yaw * 8, 42, 20, 40, sx * -0.15, s.hairDark);
+      double px = sx * (rx + (isLong ? 4 : -4)) - yaw * 8;
+      double dropY = isLong ? 66.0 : 42.0;
+      double rY = isLong ? 70.0 : 46.0;
+      filledEllipse(c, px, dropY, isLong ? 27.0 : 26.0, rY, sx * -0.10, INK);
+      filledEllipse(c, px, dropY, isLong ? 21.0 : 20.0, rY - 6.0, sx * -0.10, s.hairDark);
     }
   } else if (s.hair == HairStyle::Ponytail) {
     double px = -yaw * 20 + (yaw >= 0 ? -rx - 16 : rx + 16);
@@ -1071,7 +1267,7 @@ void drawHeadAndFace(Canvas& c, const RigSpec& s, vec2 headC, double yaw, double
       drawTaperedWave(c, {px, -16}, {px + sx * 8, 2}, {px - sx * 4, 18}, {px + sx * 4, 30}, 3.6, 2.4, 0.4, INK, 10);
       filledCircle(c, sx * (rx + 2) - yaw * 10, -24, 9.5, s.trimCol, INK, 2.4);
     }
-  } else if (s.hair == HairStyle::Quiff || s.hair == HairStyle::Curls || s.hair == HairStyle::Spiky) {
+  } else if (s.hair == HairStyle::Quiff || s.hair == HairStyle::Curls || s.hair == HairStyle::Spiky || s.hair == HairStyle::SideSweep) {
     // Wrap hair down the sides/temples to ear height so it hugs the head like cast.jpg (not a floating beret!)
     filledEllipse(c, yaw * 6, -14, rx + 8, ry * 0.86, 0, INK);
     filledEllipse(c, yaw * 6, -14, rx + 2, ry * 0.80, 0, s.hairCol);
@@ -1119,7 +1315,7 @@ void drawHeadAndFace(Canvas& c, const RigSpec& s, vec2 headC, double yaw, double
   c.stroke();
 
   // Sideburn / temple hair inside head clip with pointed ear-side locks + hair shading
-  if (s.hair == HairStyle::Quiff || s.hair == HairStyle::Spiky || s.hair == HairStyle::Curls) {
+  if (s.hair == HairStyle::Quiff || s.hair == HairStyle::Spiky || s.hair == HairStyle::Curls || s.hair == HairStyle::SideSweep) {
     c.beginPath();
     c.moveTo(-rx - 6, 22);
     c.quadraticCurveTo(-rx + 12, 8, -rx + 16, -24);
@@ -1136,7 +1332,7 @@ void drawHeadAndFace(Canvas& c, const RigSpec& s, vec2 headC, double yaw, double
     // Sideburn fiber strokes
     drawTaperedWave(c, {-rx + 16, -28}, {-rx + 10, -12}, {-rx + 11, 2}, {-rx + 8, 16}, 3.2, 2.2, 0.4, s.hairDark, 8);
     drawTaperedWave(c, {rx - 16, -28}, {rx - 10, -12}, {rx - 11, 2}, {rx - 8, 16}, 3.2, 2.2, 0.4, s.hairDark, 8);
-  } else if (s.hair == HairStyle::Buzz) {
+  } else if (s.hair == HairStyle::Buzz || s.hair == HairStyle::Mohawk) {
     c.beginPath();
     c.ellipse(yaw * 8, -ry + 24, rx * 0.94, 34, 0, 0, 2 * PI);
     fillHairShaded(c, -rx, -ry, rx, -20, s.hairCol, s.hairHi, s.hairDark);
@@ -1216,7 +1412,71 @@ void drawHeadAndFace(Canvas& c, const RigSpec& s, vec2 headC, double yaw, double
       // Swooping top curl tuft for babies & toddlers
       drawTaperedWave(c, {fx - 6, -ry + 4}, {fx - 2, -ry - 32}, {fx + 32, -ry - 30}, {fx + 14, -ry - 10}, 10.5, 3.0, 0.55, s.hairCol, 14);
       drawTaperedWave(c, {fx + 2, -ry + 2}, {fx + 10, -ry - 16}, {fx + 24, -ry - 14}, {fx + 20, -ry - 2}, 6.5, 2.5, 0.45, s.hairCol, 10);
-    } else if (s.hair == HairStyle::Bob || s.hair == HairStyle::Ponytail || s.hair == HairStyle::Pigtails) {
+    } else if (s.hair == HairStyle::Mohawk) {
+      // Bold center crest sweeping forward with tapered spike ribs
+      auto mohawkPath = [&](double exP) {
+        c.beginPath();
+        c.moveTo(fx - 26 - exP, -ry + 18);
+        c.quadraticCurveTo(fx - 34 - exP, -ry - 48 - exP, fx - 4, -ry - 62 - exP);
+        c.lineTo(fx + 18, -ry - 56 - exP);
+        c.quadraticCurveTo(fx + 36 + exP, -ry - 24, fx + 28 + exP, -ry + 18);
+        c.closePath();
+      };
+      mohawkPath(4.5);
+      c.fillStyle(INK);
+      c.fill();
+      mohawkPath(0.0);
+      fillHairShaded(c, fx - 24, -ry - 58, fx + 26, -ry + 14, s.hairCol, s.hairHi, s.hairDark);
+      drawTaperedWave(c, {fx - 10, -ry + 10}, {fx - 12, -ry - 20}, {fx - 4, -ry - 42}, {fx + 4, -ry - 54}, 2.0, 6.0, 1.2, s.hairHi, 12);
+      drawTaperedWave(c, {fx + 4, -ry + 10}, {fx + 12, -ry - 18}, {fx + 14, -ry - 34}, {fx + 12, -ry - 48}, 3.6, 2.4, 0.4, INK, 12);
+    } else if (s.hair == HairStyle::SideSweep) {
+      // Diagonal emo/side-swept fringe lock with glossy wave strands
+      auto sweepPath = [&](double exP) {
+        c.beginPath();
+        c.moveTo(-rx - 4 - exP, -ry + 28);
+        c.bezierCurveTo(-rx * 0.6, -ry - 34 - exP, rx * 0.5, -ry - 34 - exP, rx + 8 + exP, -ry + 18);
+        c.quadraticCurveTo(fx + 22, -ry + 36, -rx * 0.25 + fx, -ry + 24);
+        c.quadraticCurveTo(-rx * 0.72, -ry + 42, -rx - 4 - exP, -ry + 28);
+        c.closePath();
+      };
+      sweepPath(4.5);
+      c.fillStyle(INK);
+      c.fill();
+      sweepPath(0.0);
+      fillHairShaded(c, -rx, -ry - 24, rx, -ry + 28, s.hairCol, s.hairHi, s.hairDark);
+      drawTaperedWave(c, {-rx * 0.7, -ry + 10}, {-10, -ry - 12}, {30, -ry - 8}, {rx * 0.78, -ry + 18}, 2.0, 8.0, 1.2, s.hairHi, 12);
+      drawTaperedWave(c, {-rx * 0.55, -ry + 22}, {-8, -ry + 4}, {26, -ry + 10}, {rx * 0.64, -ry + 26}, 4.2, 2.8, 0.5, INK, 12);
+      drawTaperedWave(c, {-rx * 0.8, -ry + 28}, {-rx * 0.65, -ry + 4}, {-rx * 0.35, -ry + 8}, {-rx * 0.2, -ry + 22}, 3.6, 2.2, 0.4, INK, 10);
+    } else if (s.hair == HairStyle::LongWavy) {
+      // Cascading center-parted front wave locks draping softly past temples
+      c.beginPath();
+      c.roundRect(-rx - 2, -ry - 8, rx * 2 + 4, 62, 28);
+      c.fillStyle(INK);
+      c.fill();
+      c.beginPath();
+      c.roundRect(-rx + 4, -ry - 2, rx * 2 - 8, 52, 24);
+      fillHairShaded(c, -rx, -ry, rx, -16, s.hairCol, s.hairHi, s.hairDark);
+      for (double sx : {-1.0, 1.0}) {
+        drawTaperedWave(c, {fx, -ry + 10}, {sx * rx * 0.45, -ry - 6}, {sx * (rx - 4), -ry + 22}, {sx * (rx + 6), 34}, 5.5, 4.0, 0.8, s.hairCol, 14);
+        drawTaperedWave(c, {fx + sx * 12, -ry + 12}, {sx * rx * 0.52, -ry + 2}, {sx * (rx - 6), -ry + 26}, {sx * (rx + 2), 28}, 3.4, 2.2, 0.4, INK, 12);
+      }
+      drawTaperedWave(c, {-rx * 0.6, -ry + 12}, {-12, -ry + 2}, {12, -ry + 2}, {rx * 0.6, -ry + 12}, 2.0, 6.0, 1.4, s.hairHi, 12);
+    } else if (s.hair == HairStyle::Bob || s.hair == HairStyle::Ponytail || s.hair == HairStyle::Pigtails || s.hair == HairStyle::Bun) {
+      if (s.hair == HairStyle::Bun) {
+        double bx = yaw * 10.0, by = -ry - 24.0;
+        filledCircle(c, bx, by, 30, INK);
+        c.beginPath();
+        c.arc(bx, by, 23.5, 0, 2 * PI);
+        fillHairShaded(c, bx - 22, by - 22, bx + 22, by + 22, s.hairCol, s.hairHi, s.hairDark);
+        drawTaperedWave(c, {bx - 16, by - 4}, {bx - 6, by - 18}, {bx + 12, by - 14}, {bx + 16, by + 4}, 3.4, 2.4, 0.5, INK, 10);
+        c.beginPath();
+        c.roundRect(bx - 24, by + 15, 48, 8, 4);
+        c.fillStyle(s.trimCol);
+        c.fill();
+        c.strokeStyle(INK);
+        c.lineWidth(2.4);
+        c.stroke();
+      }
       c.beginPath();
       c.roundRect(-rx - 1, -ry - 6, rx * 2 + 2, 58, 26);
       c.fillStyle(INK);
@@ -1329,6 +1589,31 @@ void drawHeadAndFace(Canvas& c, const RigSpec& s, vec2 headC, double yaw, double
       inkLine(c, {shiftX + sx * ex - 13, ey - 6}, {shiftX + sx * ex - 2, ey + 5}, "rgba(255,255,255,0.42)", 2.8);
     }
     inkLine(c, {shiftX - 8, ey - 5}, {shiftX + 8, ey - 5}, INK, 4.0);
+  } else if (s.eyewear == Eyewear::Visor) {
+    c.beginPath();
+    c.roundRect(shiftX - ex - 25, ey - 14, ex * 2 + 50, 28, 12);
+    c.fillStyle(s.eyewearCol);
+    c.fill();
+    c.strokeStyle(INK);
+    c.lineWidth(3.8);
+    c.stroke();
+    inkLine(c, {shiftX - ex - 8, ey - 6}, {shiftX - ex + 8, ey + 6}, "rgba(140,235,255,0.52)", 3.2);
+    inkLine(c, {shiftX + 6, ey - 6}, {shiftX + 24, ey + 6}, "rgba(140,235,255,0.42)", 3.0);
+  } else if (s.eyewear == Eyewear::Monocle) {
+    double mx = shiftX + ex;
+    c.beginPath();
+    c.arc(mx, ey + 2, 22.0, 0, 2 * PI);
+    c.fillStyle("rgba(232,244,248,0.22)");
+    c.fill();
+    c.strokeStyle("#d4a644");
+    c.lineWidth(3.8);
+    c.stroke();
+    c.beginPath();
+    c.moveTo(mx + 20, ey + 8);
+    c.quadraticCurveTo(mx + 26, ey + 34, mx + 12, ey + 56);
+    c.strokeStyle("#d4a644");
+    c.lineWidth(2.4);
+    c.stroke();
   }
 
   // Facial hair
@@ -1802,7 +2087,7 @@ struct ModularActor::Impl {
 
     auto drawLeg = [&](vec2 hip, vec2 legEnd, vec2 ank, double sideSign, double air, double shoeTilt, double shoeFace) {
       auto legPts = sampleLegCurve(hip, legEnd, sideSign, squat, walking ? walkPower : 0.0, strideDirX, air, walkStrut, 12);
-      if (spec.lower == LowerStyle::Shorts || spec.lower == LowerStyle::Skirt || spec.lower == LowerStyle::Diaper) {
+      if (spec.lower == LowerStyle::Shorts || spec.lower == LowerStyle::Skirt || spec.lower == LowerStyle::PleatedSkirt || spec.lower == LowerStyle::Diaper) {
         double legW = spec.age == AgeGroup::Baby ? 13.5 : 10.5;
         drawCurvedStrip(c, legPts, legW, legW - 2.2, spec.skin, "rgba(170,150,145,0.22)", 6.8, false);
         if (spec.lower == LowerStyle::Shorts) {
@@ -1810,8 +2095,8 @@ struct ModularActor::Impl {
           drawCurvedStrip(c, shPts, 21.0, 18.5, spec.lowerCol, spec.lowerShade, 7.6, false);
         }
       } else {
-        double wTop = spec.lower == LowerStyle::Cargo ? 22.0 : spec.lower == LowerStyle::Joggers ? 19.5 : 17.5;
-        double wBot = spec.lower == LowerStyle::Joggers ? 11.5 : spec.lower == LowerStyle::Cargo ? 18.0 : 14.5;
+        double wTop = spec.lower == LowerStyle::Cargo ? 22.0 : (spec.lower == LowerStyle::Joggers || spec.lower == LowerStyle::TrackPants) ? 19.5 : spec.lower == LowerStyle::Jeans ? 18.5 : 17.5;
+        double wBot = (spec.lower == LowerStyle::Joggers || spec.lower == LowerStyle::TrackPants) ? 11.5 : spec.lower == LowerStyle::Cargo ? 18.0 : spec.lower == LowerStyle::Jeans ? 15.5 : 14.5;
         drawCurvedStrip(c, legPts, wTop, wBot, spec.lowerCol, spec.lowerShade, 7.8, false);
         inkLine(c, legPts[1], legPts[10], "rgba(255,255,255,0.12)", 1.3);
         drawTaperedWave(c, legPts[5] + vec2{-6, -2}, legPts[5] + vec2{-1, 2}, legPts[5] + vec2{3, 1}, legPts[5] + vec2{7, -1}, 1.2, 2.4, 0.4, "rgba(12,18,28,0.34)", 8);
@@ -1826,6 +2111,16 @@ struct ModularActor::Impl {
         }
         if (spec.lower == LowerStyle::Joggers) {
           inkLine(c, {legEnd.x - 12, legEnd.y + 2}, {legEnd.x + 12, legEnd.y + 2}, spec.lowerShade, 6.0);
+        }
+        if (spec.lower == LowerStyle::Jeans) {
+          c.setLineDash({3.5, 2.5});
+          inkLine(c, {legPts[1].x + sideSign * (wTop * 0.45), legPts[1].y}, {legPts[11].x + sideSign * (wBot * 0.45), legPts[11].y}, "#e5b654", 1.8);
+          c.setLineDash({});
+          inkLine(c, {legEnd.x - wBot * 0.9, legEnd.y - 6}, {legEnd.x + wBot * 0.9, legEnd.y - 6}, spec.lowerShade, 7.5);
+        }
+        if (spec.lower == LowerStyle::TrackPants) {
+          inkLine(c, {legPts[0].x + sideSign * (wTop * 0.52), legPts[0].y}, {legPts.back().x + sideSign * (wBot * 0.52), legPts.back().y}, spec.topAccent, 4.2);
+          inkLine(c, {legEnd.x - 12, legEnd.y + 2}, {legEnd.x + 12, legEnd.y + 2}, spec.lowerShade, 5.5);
         }
       }
       drawShoe(c, ank, shoeFace, spec.shoes, spec.shoeCol, spec.soleCol, spec.skin, spec.sockCol, shoeTilt);
@@ -1861,12 +2156,15 @@ struct ModularActor::Impl {
       }
     }
 
-    if (spec.lower == LowerStyle::Skirt) {
+    if (spec.lower == LowerStyle::Skirt || spec.lower == LowerStyle::PleatedSkirt) {
+      bool pleated = (spec.lower == LowerStyle::PleatedSkirt);
+      double lenFrac = pleated ? 0.46 : 0.54;
+      double flare = pleated ? 38.0 : 30.0;
       c.beginPath();
       c.moveTo(-spec.hipW + 2, hipY + 4);
       c.lineTo(spec.hipW - 2, hipY + 4);
-      c.lineTo(spec.hipW + 30, hipY + spec.legLen * 0.54);
-      c.quadraticCurveTo(0, hipY + spec.legLen * 0.60, -spec.hipW - 30, hipY + spec.legLen * 0.54);
+      c.lineTo(spec.hipW + flare, hipY + spec.legLen * lenFrac);
+      c.quadraticCurveTo(0, hipY + spec.legLen * (lenFrac + 0.06), -spec.hipW - flare, hipY + spec.legLen * lenFrac);
       c.closePath();
       c.strokeStyle(INK);
       c.lineWidth(9.0);
@@ -1874,7 +2172,16 @@ struct ModularActor::Impl {
       c.stroke();
       c.fillStyle(spec.lowerCol);
       c.fill();
-      for (int i = -2; i <= 2; i++) inkLine(c, {i * 18.0, hipY + 10}, {i * 26.0, hipY + spec.legLen * 0.52}, spec.lowerShade, 2.4);
+      if (pleated) {
+        c.fillStyle(spec.trimCol);
+        c.fillRect(-spec.hipW + 4, hipY + 4, (spec.hipW - 4) * 2, 14);
+        for (int i = -3; i <= 3; i++) {
+          inkLine(c, {i * 15.0, hipY + 18}, {i * 22.0, hipY + spec.legLen * lenFrac}, INK, 2.8);
+          if (i % 2 == 0) inkLine(c, {i * 15.0 + 4, hipY + 20}, {i * 22.0 + 5, hipY + spec.legLen * lenFrac - 2}, spec.lowerShade, 6.0);
+        }
+      } else {
+        for (int i = -2; i <= 2; i++) inkLine(c, {i * 18.0, hipY + 10}, {i * 26.0, hipY + spec.legLen * 0.52}, spec.lowerShade, 2.4);
+      }
     }
 
     // -------------------------------------------------------------- arms (opposite counter-swing, depth-layered front/back + 3D grip)

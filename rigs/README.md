@@ -28,16 +28,16 @@ Reusable cut-out character rigs built outside `engine/` using `rk::Canvas`, `Ble
 |---|---|---|
 | Age & proportions | `AgeGroup`, `scale`, `headScale`, `eyeScale`, `pacifier`, `torsoH`, `shoulderW`, `waistW`, `hipW`, `legLen`, `armLen` | `Adult`, `Kid`, `Baby` (`1 unit = 0.0028 m`) |
 | Head shape | `HeadShape` | `Round`, `Oval`, `Square`, `Pear` |
-| Hair | `HairStyle` | `Quiff`, `Bob`, `Curls`, `Ponytail`, `Spiky`, `Buzz`, `Bald`, `Pigtails`, `BabyCurl` |
-| Eyewear | `Eyewear` | `None`, `RoundGlasses`, `SquareGlasses`, `Shades` |
+| Hair | `HairStyle` | `Quiff`, `Bob`, `Curls`, `Ponytail`, `Spiky`, `Buzz`, `Bald`, `Pigtails`, `BabyCurl`, `LongWavy`, `Mohawk`, `Bun`, `SideSweep` |
+| Eyewear | `Eyewear` | `None`, `RoundGlasses`, `SquareGlasses`, `Shades`, `Visor`, `Monocle` |
 | Facial hair | `FacialHair` | `None`, `Moustache`, `Stubble`, `Beard` |
-| Upper body | `UpperStyle` | `Jacket`, `Hoodie`, `Tee`, `Polo`, `Coat`, `Cardigan`, `Striped`, `Overalls`, `Onesie` |
+| Upper body | `UpperStyle` | `Jacket`, `Hoodie`, `Tee`, `Polo`, `Coat`, `Cardigan`, `Striped`, `Overalls`, `Onesie`, `Suit`, `Vest`, `DressShirt`, `Tank` |
 | Shoulders | `ShoulderStyle` | `Rounded`, `Square`, `Sloped`, `Padded` |
 | Sleeves | `SleeveStyle` | `Long`, `Rolled`, `Short`, `Sleeveless` |
 | Hand style | `HandStyle` | `Cartoon4`, `Cartoon5`, `Mitten`, `InkBall` |
 | Hand pose | `HandPose` | `Relaxed`, `Open`, `Point`, `Fist`, `Grip`, `Peace`, `ThumbsUp`, `Wave` |
-| Lower body | `LowerStyle` | `Pants`, `Shorts`, `Cargo`, `Joggers`, `Skirt`, `Diaper` |
-| Feet / shoes | `ShoeStyle` | `Sneakers`, `Boots`, `Loafers`, `Sandals`, `Barefoot`, `Booties` |
+| Lower body | `LowerStyle` | `Pants`, `Shorts`, `Cargo`, `Joggers`, `Skirt`, `Diaper`, `Jeans`, `TrackPants`, `PleatedSkirt` |
+| Feet / shoes | `ShoeStyle` | `Sneakers`, `Boots`, `Loafers`, `Sandals`, `Barefoot`, `Booties`, `HighTops`, `Heels`, `SlipOns` |
 
 ## Built-in presets
 

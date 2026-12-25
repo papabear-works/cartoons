@@ -16,19 +16,19 @@ using namespace rk;
 
 enum class AgeGroup { Adult, Kid, Baby };
 enum class HeadShape { Round, Oval, Square, Pear };
-enum class HairStyle { Quiff, Bob, Curls, Ponytail, Spiky, Buzz, Bald, Pigtails, BabyCurl };
-enum class Eyewear { None, RoundGlasses, SquareGlasses, Shades };
+enum class HairStyle { Quiff, Bob, Curls, Ponytail, Spiky, Buzz, Bald, Pigtails, BabyCurl, LongWavy, Mohawk, Bun, SideSweep };
+enum class Eyewear { None, RoundGlasses, SquareGlasses, Shades, Visor, Monocle };
 enum class FacialHair { None, Moustache, Stubble, Beard };
 
-enum class UpperStyle { Jacket, Hoodie, Tee, Polo, Coat, Cardigan, Striped, Overalls, Onesie };
+enum class UpperStyle { Jacket, Hoodie, Tee, Polo, Coat, Cardigan, Striped, Overalls, Onesie, Suit, Vest, DressShirt, Tank };
 enum class ShoulderStyle { Rounded, Square, Sloped, Padded };
 enum class SleeveStyle { Long, Rolled, Short, Sleeveless };
 
 enum class HandStyle { Cartoon4, Cartoon5, Mitten, InkBall };
 enum class HandPose { Relaxed, Open, Point, Fist, Grip, Peace, ThumbsUp, Wave };
 
-enum class LowerStyle { Pants, Shorts, Cargo, Joggers, Skirt, Diaper };
-enum class ShoeStyle { Sneakers, Boots, Loafers, Sandals, Barefoot, Booties };
+enum class LowerStyle { Pants, Shorts, Cargo, Joggers, Skirt, Diaper, Jeans, TrackPants, PleatedSkirt };
+enum class ShoeStyle { Sneakers, Boots, Loafers, Sandals, Barefoot, Booties, HighTops, Heels, SlipOns };
 
 /** Complete character reference sheet — pure data, easy to clone & mix-and-match. */
 struct RigSpec {
