@@ -395,7 +395,7 @@ const PRESETS = {
     handStyle: "Cartoon5", defaultHandL: "Open", defaultHandR: "Fist",
     lower: "Joggers", lowerCol: "#353c4a", lowerShade: "#222732", beltCol: "#4a3222",
     shoes: "Boots", shoeCol: "#d99b26", soleCol: "#2b2f38", sockCol: "#f5f0e6",
-    face: "grin", pose: "custom", yaw: 0, tilt: 0, lean: 0, squat: 0, raiseL: 0.45, raiseR: 0.0
+    face: "grin", pose: "custom", yaw: 0, tilt: 0, lean: 0, squat: 0, raiseL: 0.0, raiseR: 0.0
   },
   kid: {
     name: "kid_rig", age: "Kid", scale: 0.72, headScale: 1.15, eyeScale: 1.12, pacifier: "false", torsoH: 148, shoulderW: 54, waistW: 50, hipW: 58, legLen: 176, armLen: 148,
@@ -731,6 +731,13 @@ function sampleBowArm(sh, wr, sideSign, armLen, segs = 16) {
   return { pts, endTangent: Math.hypot(tx, ty) < 1e-3 ? { x: ax, y: ay } : { x: tx, y: ty } };
 }
 
+function constrainArmReach(sh, wr, reach) {
+  const dx = wr.x - sh.x, dy = wr.y - sh.y, d = Math.hypot(dx, dy);
+  if (d < 1e-4) return wr;
+  const k = reach / d;
+  return { x: sh.x + dx * k, y: sh.y + dy * k };
+}
+
 function sampleLegCurve(hip, ank, sideSign, squat, walkPower, strideDirX, air, strut, segs = 12) {
   const midX = (hip.x + ank.x) * 0.5;
   const midY = (hip.y + ank.y) * 0.5;
@@ -1044,15 +1051,23 @@ function drawScene(ts) {
   ctx.save(); ctx.translate(0, hipY); ctx.rotate(rad(activeLean)); ctx.translate(0, -hipY);
   const shW = s.shoulderW, wW = s.waistW, hW = s.hipW, H = hipY - neckY, shift = clamp(s.yaw, -1, 1) * 32;
   const shL = { x: -shW + 6, y: neckY + 24 }, shR = { x: shW - 6, y: neckY + 24 };
-  const armSwingL = walkPower * Math.sin(walkPhase + Math.PI) * (36 + 18 * strut);
-  const armSwingR = walkPower * Math.sin(walkPhase) * (36 + 18 * strut);
-  const armLiftL = walkPower * Math.abs(Math.sin(walkPhase + Math.PI)) * (8 + 14 * strut);
-  const armLiftR = walkPower * Math.abs(Math.sin(walkPhase)) * (8 + 14 * strut);
-  const wave = (s.defaultHandL === "Wave" ? Math.sin(t * 7) * 12 : 0);
-  const baseHL = pSet ? { x: pSet.handL.x, y: neckY + pSet.handL.y } : { x: -shW - 18 - s.raiseL * 24 + wave, y: hipY - 12 - s.raiseL * 190 };
-  const baseHR = pSet ? { x: pSet.handR.x, y: neckY + pSet.handR.y } : { x: shW + 18 + s.raiseR * 24, y: hipY - 12 - s.raiseR * 190 };
-  const tL = { x: baseHL.x + armSwingL + Math.sin(t * 2.6) * 2, y: baseHL.y - armLiftL + Math.sin(t * 2.9) * 1.4 };
-  const tR = { x: baseHR.x + armSwingR - Math.sin(t * 2.6) * 2, y: baseHR.y - armLiftR + Math.sin(t * 2.9) * 1.4 };
+  // Mirror forward/back counter-swing phases so both arms sweep symmetric equal-length arcs while walking
+  const armSwingL = walkPower * Math.sin(walkPhase + Math.PI) * (18 + 14 * strut);
+  const armSwingR = walkPower * Math.sin(walkPhase) * (18 + 14 * strut);
+  const armLiftL = walkPower * Math.max(0, Math.sin(walkPhase + Math.PI)) * (14 + 14 * strut);
+  const armLiftR = walkPower * Math.max(0, Math.sin(walkPhase)) * (14 + 14 * strut);
+  const wave = (s.defaultHandL === "Wave" && !walkOn ? Math.sin(t * 7) * 12 : 0);
+  const walkBaseL = { x: -shW - 16, y: pSet && s.pose === "strut" ? neckY + pSet.handL.y : hipY - 12 };
+  const walkBaseR = { x: shW + 16, y: pSet && s.pose === "strut" ? neckY + pSet.handR.y : hipY - 12 };
+  const baseHL = walkOn ? walkBaseL : (pSet ? { x: pSet.handL.x, y: neckY + pSet.handL.y } : { x: -shW - 18 - s.raiseL * 24 + wave, y: hipY - 12 - s.raiseL * 190 });
+  const baseHR = walkOn ? walkBaseR : (pSet ? { x: pSet.handR.x, y: neckY + pSet.handR.y } : { x: shW + 18 + s.raiseR * 24, y: hipY - 12 - s.raiseR * 190 });
+  let tL = { x: baseHL.x + armSwingL + Math.sin(t * 2.6) * 2, y: baseHL.y - armLiftL + Math.sin(t * 2.9) * 1.4 };
+  let tR = { x: baseHR.x - armSwingR - Math.sin(t * 2.6) * 2, y: baseHR.y - armLiftR + Math.sin(t * 2.9) * 1.4 };
+  if (walkOn) {
+    const walkReach = Math.hypot(walkBaseL.x - shL.x, walkBaseL.y - shL.y);
+    tL = constrainArmReach(shL, tL, walkReach);
+    tR = constrainArmReach(shR, tR, walkReach);
+  }
 
   const drawArm = (sh, wr, sideSign, pose) => {
     const curve = sampleBowArm(sh, wr, sideSign, s.armLen, 16);
