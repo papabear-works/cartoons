@@ -1,12 +1,12 @@
 ---
 name: cinematic-crew
 description: >-
-  Orchestrates a 7-expert film production crew (Story Architect, DP/Lighting,
-  Set & Prop Designer, 2.5D Character Animator, Voice/Sound Director, QA Critic,
-  and Release Producer) to take cartoon Shorts and multi-episode series from
-  story pitch to QA-verified 1080x1920 voiced MP4s and merged CI/CD releases.
-  Use when creating a new Short/series, upgrading cinematic quality, or
-  running an end-to-end film production pipeline in CartoonsStudio.
+  MANDATORY studio pipeline for ALL cartoon, film, rig, environment, voice, and QA
+  tasks in Cartoons/CartoonsStudio. Automatically orchestrates 7 expert roles
+  (Story Architect, DP/Lighting, Set & Prop Designer, 2.5D Character Animator,
+  Voice/Sound Director, QA Critic, and Release Producer) from story pitch to
+  QA-verified 1080x1920 voiced MP4s and merged CI/CD releases. Activate proactively
+  on every creative, debugging, audit, or production request.
 ---
 
 # Cinematic Production Crew (`cinematic-crew`)
