@@ -1,8 +1,9 @@
 """Cinematic Studio Crew orchestrator for Antigravity `run_workflow`.
 
-Coordinates 7 specialized roles from story pitch to shipped 1080x1920 voiced MP4:
-1. Story Architect -> 2. Parallel Pre-Pro (DP + Set + Animator + Voice)
--> 3. Scene Build & Voice Render -> 4. Visual QA Critic -> 5. Ship/Release.
+Coordinates 9 specialized roles from story pitch to shipped 1080x1920 voiced MP4:
+1. Story Architect (w/ upfront compliance_notes & virality_plan) -> 2. Parallel Pre-Pro
+-> 3. Scene Build & Voice Render -> 4. Visual QA Critic -> 5. Critic Polish Loop
+-> 6. Parallel Platform Compliance (08) & Virality/Algorithm Gate (09) -> 7. Release Producer.
 """
 
 from pathlib import Path
@@ -21,11 +22,45 @@ SCENE_CPP = f"{ROOT_DIR.as_posix()}/films/{film}/{film}.cpp"
 
 STORY_SCHEMA = {
     "type": "object",
-    "required": ["title", "hook", "lesson", "shots"],
+    "required": ["title", "hook", "lesson", "compliance_notes", "virality_plan", "shots"],
     "properties": {
         "title": {"type": "string"},
         "hook": {"type": "string"},
         "lesson": {"type": "string"},
+        "compliance_notes": {
+            "type": "object",
+            "required": [
+                "audience",
+                "disclosure_required",
+                "ai_sensitive_topic_check",
+                "series_originality_delta",
+                "rights_plan",
+            ],
+            "properties": {
+                "audience": {"type": "string"},
+                "disclosure_required": {"type": "boolean"},
+                "ai_sensitive_topic_check": {"type": "string"},
+                "series_originality_delta": {"type": "string"},
+                "rights_plan": {"type": "string"},
+            },
+        },
+        "virality_plan": {
+            "type": "object",
+            "required": [
+                "scroll_stop_hook",
+                "curiosity_loop",
+                "share_trigger",
+                "rewatch_bridge",
+                "target_title",
+            ],
+            "properties": {
+                "scroll_stop_hook": {"type": "string"},
+                "curiosity_loop": {"type": "string"},
+                "share_trigger": {"type": "string"},
+                "rewatch_bridge": {"type": "string"},
+                "target_title": {"type": "string"},
+            },
+        },
         "shots": {
             "type": "array",
             "items": {
@@ -44,6 +79,26 @@ STORY_SCHEMA = {
     },
 }
 
+COMPLIANCE_SCHEMA = {
+    "type": "object",
+    "required": [
+        "approved",
+        "youtube_audience",
+        "ai_disclosure_youtube",
+        "ai_label_meta",
+        "issues",
+        "upload_notes",
+    ],
+    "properties": {
+        "approved": {"type": "boolean"},
+        "youtube_audience": {"type": "string"},
+        "ai_disclosure_youtube": {"type": "boolean"},
+        "ai_label_meta": {"type": "boolean"},
+        "issues": {"type": "array", "items": {"type": "string"}},
+        "upload_notes": {"type": "string"},
+    },
+}
+
 QA_SCHEMA = {
     "type": "object",
     "required": ["passed", "gates", "fixes"],
@@ -51,6 +106,20 @@ QA_SCHEMA = {
         "passed": {"type": "boolean"},
         "gates": {"type": "object"},
         "fixes": {"type": "array", "items": {"type": "string"}},
+    },
+}
+
+VIRALITY_SCHEMA = {
+    "type": "object",
+    "required": ["score", "pass", "breakdown", "title", "cover_time_s", "hashtags", "upgrades"],
+    "properties": {
+        "score": {"type": "number"},
+        "pass": {"type": "boolean"},
+        "breakdown": {"type": "object"},
+        "title": {"type": "string"},
+        "cover_time_s": {"type": "number"},
+        "hashtags": {"type": "array", "items": {"type": "string"}},
+        "upgrades": {"type": "array", "items": {"type": "string"}},
     },
 }
 
@@ -71,7 +140,7 @@ async def run():
                 f"{story_ref}\n\n"
                 f"Create the shot-by-shot story blueprint for film '{film}'.\n"
                 f"Brief: {brief}\n"
-                "Rules: captions <= 23 chars; shot lines under 16 words so TTS finishes inside each shot."
+                "Rules: captions <= 23 chars; film >= 10 s for Meta Reels; shot lines under 16 words so TTS finishes inside each shot; include upfront compliance_notes (COPPA, originality delta, disclosure, rights) AND virality_plan (0-1.5s hook, curiosity loop, DM-share trigger, rewatch bridge, title)."
             ),
         )
         log("Story locked:", story_plan["title"], "| shots:", len(story_plan["shots"]))
@@ -143,7 +212,48 @@ async def run():
         if not qa_report["passed"]:
             raise RuntimeError(f"QA Critic blocked release: {qa_report['fixes']}")
 
-    phase("6. Release Producer")
+    phase("6. Platform Compliance & Virality Gates (Parallel)")
+    comp_ref = (SKILL_DIR / "08_platform_compliance.md").read_text(encoding="utf-8")
+    vir_ref = (SKILL_DIR / "09_growth_virality.md").read_text(encoding="utf-8")
+
+    gates = await parallel(
+        [
+            (
+                "Platform Compliance Officer",
+                COMPLIANCE_SCHEMA,
+                (
+                    f"{comp_ref}\n\n"
+                    f"Audit '{SCENE_CPP}', '{film}_timing.txt', '{film}_voice.txt', and out/{film}/qa/qa_sheet.jpg "
+                    f"against YouTube YPP/Shorts and Meta/Facebook Content Monetization rules.\n"
+                    f"Upfront compliance_notes: {story_plan.get('compliance_notes', story_plan)}"
+                ),
+            ),
+            (
+                "Virality & Algorithm Strategist",
+                VIRALITY_SCHEMA,
+                (
+                    f"{vir_ref}\n\n"
+                    f"Score '{SCENE_CPP}', '{film}_timing.txt', '{film}_voice.txt', and out/{film}/qa/qa_sheet.jpg "
+                    f"on the 100-pt virality rubric (pass >= 75).\n"
+                    f"Upfront virality_plan: {story_plan.get('virality_plan', story_plan)}"
+                ),
+            ),
+        ],
+        lambda item: agent(role=item[0], model="inherit", schema=item[1], prompt=item[2]),
+    )
+    compliance, virality = gates
+    if not compliance["approved"]:
+        raise RuntimeError(f"Platform Compliance blocked release: {compliance['issues']}")
+    if not virality["pass"]:
+        raise RuntimeError(f"Virality Strategist held release ({virality['score']}/100): {virality['upgrades']}")
+    log(
+        "Compliance approved:", compliance["youtube_audience"],
+        "| YT AI label:", compliance["ai_disclosure_youtube"],
+        "| Meta AI label:", compliance["ai_label_meta"],
+        "| Virality score:", f"{virality['score']}/100",
+    )
+
+    phase("7. Release Producer")
     rel_ref = (SKILL_DIR / "07_release_producer.md").read_text(encoding="utf-8")
     shipped = await agent(
         role="Release Producer",
@@ -151,11 +261,18 @@ async def run():
         schema=STR_SCHEMA,
         prompt=(
             f"{rel_ref}\n\nRender Full HD voiced film with `python \"X:/Cartoons/scripts/short.py\" film \"{SCENE_CPP}\" --voice auto`, "
-            "verify zero voice overruns, run studio CI checks, and prepare/merge branch cleanly into main."
+            "verify zero voice overruns, run studio CI checks, include upload disclosure + packaging notes "
+            f"(compliance={compliance}, virality={virality}), and prepare/merge branch cleanly into main."
         ),
     )
     log("Shipped:", shipped)
-    return {"film": film, "qa_passed": qa_report["passed"], "release": shipped}
+    return {
+        "film": film,
+        "qa_passed": qa_report["passed"],
+        "compliance": compliance,
+        "virality": virality,
+        "release": shipped,
+    }
 
 
 await run()
