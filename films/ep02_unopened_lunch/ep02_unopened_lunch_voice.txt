@@ -1,5 +1,5 @@
 # Ep 2: The Torn Lunchbox — Chatterbox TTS English Drama
-rush_bag | calm | at=0.25 exag=0.48 cfg=0.45 seed=211 | Eat well, Maya. I have another double shift.
-maya_snap | angry | at=0.25 exag=0.58 cfg=0.45 seed=212 | Why do you never have time for me, Mom!
-night_note | sad | at=0.25 exag=0.52 cfg=0.45 seed=213 | Look inside. She gave you her own dinner voucher.
-front_window | sad | at=0.25 exag=0.58 cfg=0.45 seed=214 | Look what they sacrifice before judging tired hands.
+rush_bag | calm | at=0.25 exag=0.38 cfg=0.52 temp=0.58 seed=211 | Eat well, Maya. Mommy has another double shift.
+maya_snap | angry | at=0.25 exag=0.86 cfg=0.30 temp=0.64 seed=212 | Why do you never have time for me, Mom?!
+night_note | sad | at=0.25 exag=0.54 cfg=0.34 temp=0.58 seed=213 | Look inside, sweetheart. She gave you her own dinner voucher.
+front_window | sad | at=0.25 exag=0.58 cfg=0.32 temp=0.58 seed=214 | Look what they quietly sacrifice, before judging tired hands.

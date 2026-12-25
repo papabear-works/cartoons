@@ -1,5 +1,5 @@
 # Ep 3: The Wooden Sparrow — Chatterbox TTS English Drama
-porch_drop | sad | at=0.25 exag=0.50 cfg=0.45 seed=221 | Grandpa Arthur, your hands are trembling again.
-proud_refusal | calm | at=0.25 exag=0.45 cfg=0.45 seed=222 | Just getting rusty, kids. I do not need help.
-secret_mend | happy | at=0.25 exag=0.48 cfg=0.45 seed=223 | Hold steady, Max. We can mend every crack together.
-bedroom_gift | sad | at=0.25 exag=0.58 cfg=0.45 seed=224 | True strength lets the people you love carry part of the weight.
+porch_drop | sad | at=0.25 exag=0.56 cfg=0.34 temp=0.58 seed=221 | Grandpa Arthur... your hands are trembling again.
+proud_refusal | calm | at=0.25 exag=0.36 cfg=0.54 temp=0.58 seed=222 | Just getting rusty, kids. I don't need help.
+secret_mend | happy | at=0.25 exag=0.72 cfg=0.40 temp=0.62 seed=223 | Hold it steady, Max! We can mend every crack together.
+bedroom_gift | sad | at=0.25 exag=0.54 cfg=0.34 temp=0.58 seed=224 | True strength lets the people you love carry part of the weight.
