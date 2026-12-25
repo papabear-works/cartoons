@@ -1,0 +1,5 @@
+# town_tour.cpp — 14.0 s scenic mountain town, subdivision houses & realistic indoor room tour.
+mountain_town   3.5  1
+suburb_close    3.5  1
+living_room     3.5  1
+kids_nursery    3.5  1

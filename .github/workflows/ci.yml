@@ -74,14 +74,14 @@ jobs:
                       if shot != "-" and shots and shot not in shots:
                           errors.append(f"{voice}:{no}: shot '{shot}' not found in {timing.name}")
 
-          rigs_dir = Path("rigs")
-          if rigs_dir.exists():
-              for hdr in sorted(rigs_dir.glob("*.h")):
-                  if "#pragma once" not in hdr.read_text(encoding="utf-8"):
-                      errors.append(f"{hdr}: missing #pragma once")
-              for src_file in sorted(rigs_dir.glob("*.cpp")):
-                  if not src_file.read_text(encoding="utf-8").strip():
-                      errors.append(f"{src_file}: empty source file")
+          for check_dir in (Path("rigs"), Path("environments")):
+              if check_dir.exists():
+                  for hdr in sorted(check_dir.glob("*.h")):
+                      if "#pragma once" not in hdr.read_text(encoding="utf-8"):
+                          errors.append(f"{hdr}: missing #pragma once")
+                  for src_file in sorted(check_dir.glob("*.cpp")):
+                      if not src_file.read_text(encoding="utf-8").strip():
+                          errors.append(f"{src_file}: empty source file")
 
           if errors:
               print("Validation failed:")
@@ -97,7 +97,7 @@ jobs:
           import sys
           from pathlib import Path
 
-          files = list(Path("films").rglob("*.cpp")) + list(Path("rigs").rglob("*.cpp")) + list(Path("rigs").rglob("*.h"))
+          files = list(Path("films").rglob("*.cpp")) + list(Path("rigs").rglob("*.cpp")) + list(Path("rigs").rglob("*.h")) + list(Path("environments").rglob("*.cpp")) + list(Path("environments").rglob("*.h"))
           failed = False
           for f in sorted(files):
               text = f.read_text(encoding="utf-8")
