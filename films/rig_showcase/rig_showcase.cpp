@@ -45,20 +45,20 @@ std::shared_ptr<World> goldenCompareShot() {
 // ------------------------------------------------------------------ shot 1: full lineup
 std::shared_ptr<World> lineupShot() {
   auto w = street();
-  auto a1 = spawn(*w, presetMaxRig(), {CX - 1.56, WALK_Y, CZ + 0.5});
-  auto a2 = spawn(*w, presetIvyRig(), {CX - 0.78, WALK_Y, CZ + 0.35});
+  auto a1 = spawn(*w, presetMaxRig(), {CX - 1.24, WALK_Y, CZ + 0.5});
+  auto a2 = spawn(*w, presetIvyRig(), {CX - 0.62, WALK_Y, CZ + 0.35});
   auto a3 = spawn(*w, presetBuilderRig(), {CX, WALK_Y, CZ + 0.55});
-  auto a4 = spawn(*w, presetLeoRig(), {CX + 0.78, WALK_Y, CZ + 0.35});
-  auto a5 = spawn(*w, presetGusRig(), {CX + 1.56, WALK_Y, CZ + 0.5});
+  auto a4 = spawn(*w, presetLeoRig(), {CX + 0.62, WALK_Y, CZ + 0.35});
+  auto a5 = spawn(*w, presetGusRig(), {CX + 1.24, WALK_Y, CZ + 0.5});
 
   a1->key({.t = 0, .dur = 0, .face = "grin", .handPoseL = HandPose::ThumbsUp, .handPoseR = HandPose::Point, .handL = vec2{-95, 110}, .handR = vec2{108, 95}}).live(*w);
   a2->key({.t = 0, .dur = 0, .face = "smug", .handPoseL = HandPose::Peace, .handPoseR = HandPose::Relaxed, .handL = vec2{-90, 95}}).live(*w);
-  a3->key({.t = 0, .dur = 0, .face = "happy", .handPoseL = HandPose::Open, .handPoseR = HandPose::Fist, .handL = vec2{-110, 75}, .handR = vec2{108, 125}}).live(*w);
-  a4->key({.t = 0, .dur = 0, .face = "cheerful", .handPoseL = HandPose::Wave, .handPoseR = HandPose::Relaxed, .handL = vec2{-102, 10}}).live(*w);
+  a3->key({.t = 0, .dur = 0, .face = "laugh", .handPoseL = HandPose::Open, .handPoseR = HandPose::Fist, .handL = vec2{-110, 75}, .handR = vec2{108, 125}}).live(*w);
+  a4->key({.t = 0, .dur = 0, .face = "surprised", .handPoseL = HandPose::Wave, .handPoseR = HandPose::Relaxed, .handL = vec2{-102, 10}}).live(*w);
   a5->key({.t = 0, .dur = 0, .face = "content", .handPoseL = HandPose::Grip, .handPoseR = HandPose::Open, .handR = vec2{102, 120}}).live(*w);
 
   w->camera = cameraPath({
-      {.t = 0, .p = {CX, 1.38, -10.35}, .look = vec3{CX, 1.12, CZ}, .fov = 76, .creep = 0.06},
+      {.t = 0, .p = {CX, 1.38, -10.85}, .look = vec3{CX, 1.12, CZ}, .fov = 80, .creep = 0.06},
   });
   return w;
 }
@@ -86,10 +86,10 @@ std::shared_ptr<World> handsCloseShot() {
 // ------------------------------------------------------------------ shot 3: lower body & shoes close-up
 std::shared_ptr<World> lowerShoesShot() {
   auto w = street();
-  auto a1 = spawn(*w, presetMaxRig(), {CX - 1.26, WALK_Y, CZ + 0.5});      // Pants + Sneakers
-  auto a2 = spawn(*w, presetIvyRig(), {CX - 0.42, WALK_Y, CZ + 0.5});      // Skirt + Boots
-  auto a3 = spawn(*w, presetLeoRig(), {CX + 0.42, WALK_Y, CZ + 0.5});      // Shorts + Sandals
-  auto a4 = spawn(*w, presetGusRig(), {CX + 1.26, WALK_Y, CZ + 0.5});      // Cargo + Loafers
+  auto a1 = spawn(*w, presetMaxRig(), {CX - 1.14, WALK_Y, CZ + 0.5});      // Pants + Sneakers
+  auto a2 = spawn(*w, presetIvyRig(), {CX - 0.38, WALK_Y, CZ + 0.5});      // Skirt + Boots
+  auto a3 = spawn(*w, presetLeoRig(), {CX + 0.38, WALK_Y, CZ + 0.5});      // Shorts + Sandals
+  auto a4 = spawn(*w, presetGusRig(), {CX + 1.14, WALK_Y, CZ + 0.5});      // Cargo + Loafers
 
   a1->key({.t = 0, .dur = 0, .face = "content"}).live(*w);
   a2->key({.t = 0, .dur = 0, .face = "content"}).live(*w);
@@ -97,7 +97,7 @@ std::shared_ptr<World> lowerShoesShot() {
   a4->key({.t = 0, .dur = 0, .face = "content"}).live(*w);
 
   w->camera = cameraPath({
-      {.t = 0, .p = {CX, 0.78, -10.25}, .look = vec3{CX, 0.62, CZ}, .fov = 74, .creep = 0.06},
+      {.t = 0, .p = {CX, 0.78, -10.85}, .look = vec3{CX, 0.62, CZ}, .fov = 76, .creep = 0.06},
   });
   return w;
 }

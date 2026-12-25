@@ -998,6 +998,31 @@ void drawTorsoAndShoulders(Canvas& c, const RigSpec& s, double neckY, double hip
       break;
     }
   }
+
+  // Trouser belt + buckle when wearing tucked tops with Pants/Jeans/Cargo/Shorts
+  bool tuckedTop = (s.upper == UpperStyle::Tee || s.upper == UpperStyle::Polo ||
+                    s.upper == UpperStyle::DressShirt || s.upper == UpperStyle::Vest ||
+                    s.upper == UpperStyle::Tank || s.upper == UpperStyle::Striped ||
+                    s.upper == UpperStyle::Cardigan);
+  bool beltedBottom = (s.lower == LowerStyle::Pants || s.lower == LowerStyle::Jeans ||
+                       s.lower == LowerStyle::Cargo || s.lower == LowerStyle::Shorts);
+  if (tuckedTop && beltedBottom) {
+    c.fillStyle(s.beltCol);
+    c.fillRect(-hW - 10, hipY - 4, (hW + 10) * 2, 16);
+    inkLine(c, {-hW - 10, hipY - 4}, {hW + 10, hipY - 4}, INK, 2.4);
+    inkLine(c, {-hW - 10, hipY + 12}, {hW + 10, hipY + 12}, INK, 2.4);
+    c.beginPath();
+    c.roundRect(shift - 12, hipY - 6, 24, 20, 4);
+    c.fillStyle("#e5b654");
+    c.fill();
+    c.strokeStyle(INK);
+    c.lineWidth(2.4);
+    c.stroke();
+    c.beginPath();
+    c.roundRect(shift - 6, hipY - 1, 12, 10, 2);
+    c.fillStyle(s.beltCol);
+    c.fill();
+  }
   c.restore();
 
   if (s.shoulder == ShoulderStyle::Padded) {
@@ -1510,8 +1535,10 @@ void drawHeadAndFace(Canvas& c, const RigSpec& s, vec2 headC, double yaw, double
   (void)cheekAlpha;
 
   // Eyes matching engine Ball style (scaled by eyeScale for bigger kid/baby eyes)
-  const bool shock = (face == "shock" || face == "panic" || face == "spot");
+  const bool shock = (face == "shock" || face == "panic" || face == "surprised" || face == "spot" || face == "notice");
   const bool happyArc = (face == "happy" || face == "laugh");
+  const bool worriedBrow = (face == "sad" || face == "nervous" || face == "panic");
+  const bool angryBrow = (face == "angry" || face == "wince");
   const double es = s.eyeScale;
   for (int i = 0; i < 2; i++) {
     double sgn = i == 0 ? -1.0 : 1.0;
@@ -1527,56 +1554,87 @@ void drawHeadAndFace(Canvas& c, const RigSpec& s, vec2 headC, double yaw, double
       c.lineWidth(4.8);
       c.lineCap("round");
       c.stroke();
+    } else if (face == "asleep") {
+      c.beginPath();
+      c.arc(cx, cy - 2, 12 * es, 0.25, PI - 0.25);
+      c.strokeStyle(INK);
+      c.lineWidth(4.4);
+      c.lineCap("round");
+      c.stroke();
     } else if (face == "wince") {
       inkLine(c, {cx - 10 * es, cy - 4}, {cx + 7 * es, cy + 1}, INK, 4.4);
       inkLine(c, {cx + 7 * es, cy + 1}, {cx - 10 * es, cy + 6}, INK, 4.4);
+    } else if (face == "dazed") {
+      double r0 = (i == 0 ? 13.0 : 10.5) * es;
+      filledEllipse(c, cx, cy, r0, r0, 0, "#ffffff", INK, 3.2);
+      c.beginPath();
+      c.arc(cx, cy, r0 * 0.52, i * 1.2, i * 1.2 + 1.5 * PI);
+      c.strokeStyle(INK);
+      c.lineWidth(2.8);
+      c.stroke();
+      filledCircle(c, cx + sgn * 2.0, cy, 2.6 * es, INK);
     } else if (shock) {
-      filledEllipse(c, cx, cy, 12.0 * es, 15.5 * es, 0, "#ffffff", INK, 3.4);
-      filledCircle(c, cx, cy, 4.2 * es, EYE_DARK);
+      double pupR = (face == "surprised" || face == "spot" || face == "notice") ? 5.6 * es : 4.1 * es;
+      filledEllipse(c, cx, cy, 12.2 * es, 15.2 * es, 0, "#ffffff", INK, 3.4);
+      filledCircle(c, cx, cy, pupR, EYE_DARK);
       filledCircle(c, cx - 1.5, cy - 1.5, 1.8 * es, "#ffffff");
     } else {
-      double ryBall = ((face == "smug" || face == "suspicious") ? 8.5 : 11.5) * es;
+      bool heavyLid = (face == "smug" || face == "suspicious" || face == "angry" || face == "tired");
+      double ryBall = (face == "tired" ? 6.8 : heavyLid ? 8.5 : face == "sad" ? 9.5 : 11.5) * es;
       filledEllipse(c, cx, cy + 2, 8.2 * es, ryBall, 0, EYE_DARK);
       filledCircle(c, cx - 2.6 * es, cy - 2.2 * es, 2.8 * es, "#ffffff");
-      if (s.age == AgeGroup::Baby) filledCircle(c, cx + 2.2 * es, cy + 3.2 * es, 1.5 * es, "#ffffff");  // extra baby sparkle
-      c.beginPath();
-      c.arc(cx, cy + 1, 12.5 * es, PI + 0.35, 2 * PI - 0.35);
-      c.strokeStyle(INK);
-      c.lineWidth(4.2);
-      c.lineCap("round");
-      c.stroke();
+      if (s.age == AgeGroup::Baby || face == "sad") filledCircle(c, cx + 2.2 * es, cy + 3.2 * es, 1.5 * es, "#ffffff");
+      if (heavyLid) {
+        double tiltLid = face == "angry" ? sgn * -3.5 : 0.0;
+        inkLine(c, {cx - 12 * es, cy - 4 + tiltLid}, {cx + 12 * es, cy - 4 - tiltLid}, INK, 4.4);
+      } else {
+        c.beginPath();
+        c.arc(cx, cy + 1, 12.5 * es, PI + 0.35, 2 * PI - 0.35);
+        c.strokeStyle(INK);
+        c.lineWidth(4.2);
+        c.lineCap("round");
+        c.stroke();
+      }
     }
   }
 
   // Brows
   double bl = browL, br = browR;
-  if (shock) { bl += 10; br += 10; }
+  if (shock || face == "laugh" || face == "happy") { bl += 9; br += 9; }
+  if (face == "surprised") { bl -= 8; br += 6; }
   else if (face == "suspicious") { br += 12; bl -= 5; }
-  else if (face == "angry") { bl -= 5; br -= 5; }
-  inkLine(c, {shiftX - ex - 14, ey - 22 - bl}, {shiftX - ex + 12, ey - 24 - bl + (face == "angry" ? 8 : 0)}, INK, 5.6);
-  inkLine(c, {shiftX + ex - 12, ey - 24 - br + (face == "angry" ? 8 : 0)}, {shiftX + ex + 14, ey - 22 - br}, INK, 5.6);
+  else if (face == "smug" || face == "wink") { br += 8; bl -= 3; }
+  else if (face == "dazed") { bl -= 6; br += 10; }
+  else if (face == "tired" || face == "deadpan") { bl -= 5; br -= 5; }
+  double yLOuter = ey - 22 - bl + (worriedBrow ? 5 : 0);
+  double yLInner = ey - 24 - bl + (angryBrow ? 9 : worriedBrow ? -6 : 0);
+  double yRInner = ey - 24 - br + (angryBrow ? 9 : worriedBrow ? -6 : 0);
+  double yROuter = ey - 22 - br + (worriedBrow ? 5 : 0);
+  inkLine(c, {shiftX - ex - 14, yLOuter}, {shiftX - ex + 12, yLInner}, INK, 5.6);
+  inkLine(c, {shiftX + ex - 12, yRInner}, {shiftX + ex + 14, yROuter}, INK, 5.6);
 
-  // Thin crisp eyewear matching cast.jpg
+  // Crisp eyewear tinted with s.eyewearCol
+  const std::string& gCol = s.eyewearCol.empty() ? std::string("#504446") : s.eyewearCol;
   if (s.eyewear == Eyewear::RoundGlasses) {
     for (double sx : {-1.0, 1.0}) {
       c.beginPath();
       c.arc(shiftX + sx * ex, ey + 2, 21.0, 0, 2 * PI);
       c.fillStyle("rgba(228,238,242,0.16)");
       c.fill();
-      c.strokeStyle("#504446");
+      c.strokeStyle(gCol);
       c.lineWidth(3.4);
       c.stroke();
     }
-    inkLine(c, {shiftX - 11, ey + 1}, {shiftX + 11, ey + 1}, "#504446", 3.2);
+    inkLine(c, {shiftX - 11, ey + 1}, {shiftX + 11, ey + 1}, gCol, 3.2);
   } else if (s.eyewear == Eyewear::SquareGlasses) {
     for (double sx : {-1.0, 1.0}) {
       c.beginPath();
       c.roundRect(shiftX + sx * ex - 21, ey - 14, 42, 30, 6);
-      c.strokeStyle("#504446");
+      c.strokeStyle(gCol);
       c.lineWidth(3.6);
       c.stroke();
     }
-    inkLine(c, {shiftX - 11, ey}, {shiftX + 11, ey}, "#504446", 3.2);
+    inkLine(c, {shiftX - 11, ey}, {shiftX + 11, ey}, gCol, 3.2);
   } else if (s.eyewear == Eyewear::Shades) {
     for (double sx : {-1.0, 1.0}) {
       c.beginPath();
@@ -1628,6 +1686,8 @@ void drawHeadAndFace(Canvas& c, const RigSpec& s, vec2 headC, double yaw, double
     c.strokeStyle(INK);
     c.lineWidth(3.6);
     c.stroke();
+  } else if (s.facialHair == FacialHair::Stubble) {
+    for (int i = -5; i <= 5; i++) filledCircle(c, shiftX + i * 7.0, ey + 44 + std::abs(i) * 2.0, 1.8, "rgba(80,70,70,0.45)");
   }
 
   // Mouth (or pacifier for baby)
@@ -1645,15 +1705,45 @@ void drawHeadAndFace(Canvas& c, const RigSpec& s, vec2 headC, double yaw, double
     c.stroke();
   } else if (!talk.empty() && talk != "off") {
     drawDMouth(c, shiftX, my - 3.0, sampleLipsyncMouth(talk, t));
-  } else if (shock) {
+  } else if (face == "shock") {
     MouthParams mShock{false, 15.5, 0.0, -15.0, 20.0, 0.95, 0.16, 0.0, 0.45, 0, false};
     drawDMouth(c, shiftX, my - 2.0, mShock);
-  } else if (face == "happy" || face == "laugh") {
+  } else if (face == "surprised" || face == "spot" || face == "notice") {
+    MouthParams mOh{false, 10.0, 0.0, -9.5, 11.5, 0.96, 0.0, 0.0, 0.28, 0, false};
+    drawDMouth(c, shiftX, my, mOh);
+  } else if (face == "laugh") {
+    MouthParams mLaugh{false, 26.0, -8.0, -2.0, 21.0, 0.0, 0.34, 0.0, 0.65, 0, true};
+    drawDMouth(c, shiftX, my - 4.0, mLaugh);
+  } else if (face == "happy" || face == "cheerful") {
     MouthParams mHappy{false, 23.5, -7.0, -1.5, 17.5, 0.0, 0.36, 0.0, 0.56, 0, true};
     drawDMouth(c, shiftX, my - 4.0, mHappy);
   } else if (face == "grin") {
     MouthParams mGrin{false, 26.5, -8.5, 3.5, 14.5, 0.0, 0.48, 0.46, 0.0, 5, true};
     drawDMouth(c, shiftX, my - 4.0, mGrin);
+  } else if (face == "angry" || face == "panic" || face == "wince") {
+    MouthParams mGrit{false, 21.5, -1.0, -4.0, 10.5, 0.22, 0.52, 0.50, 0.0, 5, false};
+    drawDMouth(c, shiftX, my - 1.0, mGrit);
+  } else if (face == "nervous") {
+    c.beginPath();
+    c.moveTo(shiftX - 18, my + 3);
+    c.lineTo(shiftX - 10, my - 4);
+    c.lineTo(shiftX - 2, my + 4);
+    c.lineTo(shiftX + 6, my - 3);
+    c.lineTo(shiftX + 14, my + 3);
+    c.lineTo(shiftX + 18, my);
+    c.strokeStyle(INK);
+    c.lineWidth(4.2);
+    c.lineCap("round");
+    c.lineJoin("round");
+    c.stroke();
+  } else if (face == "dazed") {
+    c.beginPath();
+    c.moveTo(shiftX - 16, my + 2);
+    c.bezierCurveTo(shiftX - 6, my - 10, shiftX + 6, my + 12, shiftX + 16, my - 3);
+    c.strokeStyle(INK);
+    c.lineWidth(4.2);
+    c.lineCap("round");
+    c.stroke();
   } else if (face == "smug" || face == "wink" || face == "content") {
     c.beginPath();
     c.moveTo(shiftX - 16, my - 2);
@@ -1662,21 +1752,24 @@ void drawHeadAndFace(Canvas& c, const RigSpec& s, vec2 headC, double yaw, double
     c.lineWidth(4.4);
     c.lineCap("round");
     c.stroke();
-  } else if (face == "nervous" || face == "sad" || face == "wince") {
+  } else if (face == "sad") {
     c.beginPath();
-    c.moveTo(shiftX - 16, my + 5);
-    c.quadraticCurveTo(shiftX, my - 8, shiftX + 16, my + 5);
+    c.moveTo(shiftX - 16, my + 6);
+    c.quadraticCurveTo(shiftX, my - 8, shiftX + 16, my + 6);
     c.strokeStyle(INK);
     c.lineWidth(4.2);
     c.lineCap("round");
     c.stroke();
+  } else if (face == "asleep" || face == "tired") {
+    filledCircle(c, shiftX, my + 2, face == "asleep" ? 4.8 : 3.2, EYE_DARK);
   } else {
     inkLine(c, {shiftX - 14, my}, {shiftX + 14, my}, INK, 4.2);
   }
 
-  if (sweat > 0.1) {
+  double autoSweat = (sweat > 0.1) ? sweat : (face == "panic" || face == "nervous") ? 0.85 : 0.0;
+  if (autoSweat > 0.1) {
     double sy = -24 + std::fmod(t * 28.0, 26.0);
-    filledEllipse(c, rx - 18, sy, 7.5 * sweat, 12.0 * sweat, 0.18, "#8fd6ff", INK, 2.5);
+    filledEllipse(c, rx - 18, sy, 7.5 * autoSweat, 12.0 * autoSweat, 0.18, "#8fd6ff", INK, 2.5);
   }
 
   c.restore();
@@ -2010,7 +2103,7 @@ struct ModularActor::Impl {
     // Manual or automatic blinks + subtle restless eye micro-glances
     for (double bt : blinks) blink = std::max(blink, blinkAt(t - bt));
     for (const auto& k : keys) if (k.blink) blink = std::max(blink, blinkAt(t - k.t));
-    if (blinks.empty() && talk.empty()) {
+    if (blinks.empty()) {
       double b = std::fmod(t + 1.37, 3.1);
       if (b < 0.134) blink = std::max(blink, b < 0.034 ? 0.55 : b < 0.1 ? 1.0 : 0.5);
     }

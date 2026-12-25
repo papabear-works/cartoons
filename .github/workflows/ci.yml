@@ -163,12 +163,25 @@ jobs:
                   errors.append(f"Missing texture/fiber helper '{fn}' in custom_rig.cpp or rig_customizer.html.")
 
           # 6. Walk & action kinematics + D-mouth lipsync + expanded wardrobe/hair: helpers must stay in both C++ and HTML
-          for sym in ("poseTargets", "hipBob", "reachWithSettle", "presetKidRig", "presetBabyRig", "drawDMouth", "sampleLipsyncMouth", "LongWavy", "Mohawk", "Suit", "TrackPants", "HighTops", "Visor", "Monocle"):
+          for sym in ("poseTargets", "hipBob", "reachWithSettle", "presetKidRig", "presetBabyRig", "drawDMouth", "sampleLipsyncMouth", "LongWavy", "Mohawk", "Suit", "TrackPants", "HighTops", "Visor", "Monocle", "beltCol", "dazed", "Stubble"):
               if sym not in rig_cpp:
                   errors.append(f"Missing walk/action/age/lipsync/wardrobe helper '{sym}' in custom_rig.cpp.")
-          for sym in ("poseTargets", "hipBob", "drawDMouth", "sampleLipsyncMouth", "LongWavy", "Mohawk", "Suit", "TrackPants", "HighTops", "Visor", "Monocle"):
+          for sym in ("poseTargets", "hipBob", "drawDMouth", "sampleLipsyncMouth", "LongWavy", "Mohawk", "Suit", "TrackPants", "HighTops", "Visor", "Monocle", "beltCol", "eyewearCol", "BASE_STATE", "dazed"):
               if sym not in rig_html:
                   errors.append(f"Missing walk/action/lipsync/wardrobe helper '{sym}' in rig_customizer.html.")
+
+          # 7. Extract HTML <script> block and validate JS syntax with Node.js (when available)
+          import re, shutil, subprocess, tempfile
+          m = re.search(r"<script>([\s\S]*)</script>", rig_html)
+          if not m:
+              errors.append("Missing <script> block in rig_customizer.html")
+          elif shutil.which("node"):
+              with tempfile.NamedTemporaryFile("w", suffix=".js", encoding="utf-8", delete=False) as tf:
+                  tf.write(m.group(1))
+                  tmp_js = tf.name
+              res = subprocess.run(["node", "--check", tmp_js], capture_output=True, text=True)
+              if res.returncode != 0:
+                  errors.append(f"HTML script syntax check failed: {res.stderr.strip()}")
 
           if errors:
               print("Anti-slop rig checks failed:")
