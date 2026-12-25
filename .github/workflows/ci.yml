@@ -157,6 +157,11 @@ jobs:
           if "golden_compare" not in showcase:
               errors.append("films/rig_showcase/rig_showcase.cpp missing golden_compare shot against kit::Actor.")
 
+          # 5. Hair fibers & cloth textures must stay present in both C++ and HTML
+          for fn in ("drawTaperedWave", "fillHairShaded", "drawClothTexture"):
+              if fn not in rig_cpp or fn not in rig_html:
+                  errors.append(f"Missing texture/fiber helper '{fn}' in custom_rig.cpp or rig_customizer.html.")
+
           if errors:
               print("Anti-slop rig checks failed:")
               for e in errors:

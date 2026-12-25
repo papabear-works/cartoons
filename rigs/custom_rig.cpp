@@ -36,6 +36,71 @@ void filledCircle(Canvas& c, double x, double y, double r, const std::string& fi
   }
 }
 
+// Tapered wavy hair/fold fiber ribbon (thick at root, swells softly, tapers to a fine tip)
+void drawTaperedWave(Canvas& c, vec2 a, vec2 ctrl1, vec2 ctrl2, vec2 b, double w0, double wMid, double w1, const std::string& col, int segs = 14) {
+  std::vector<vec2> pts;
+  pts.reserve(segs + 1);
+  for (int i = 0; i <= segs; i++) {
+    double u = i / double(segs), r = 1.0 - u;
+    vec2 p = a * (r * r * r) + ctrl1 * (3.0 * r * r * u) + ctrl2 * (3.0 * r * u * u) + b * (u * u * u);
+    pts.push_back(p);
+  }
+  std::vector<vec2> norm(segs + 1);
+  for (int i = 0; i <= segs; i++) {
+    vec2 d = pts[std::min(i + 1, segs)] - pts[std::max(i - 1, 0)];
+    double l = std::max(0.5, length(d));
+    norm[i] = {-d.y / l, d.x / l};
+  }
+  auto widthAt = [&](double u) {
+    return u < 0.5 ? lerp(w0, wMid, u * 2.0) : lerp(wMid, w1, (u - 0.5) * 2.0);
+  };
+  c.beginPath();
+  for (int i = 0; i <= segs; i++) {
+    double w = widthAt(i / double(segs)) * 0.5;
+    vec2 p = pts[i] + norm[i] * w;
+    if (i == 0) c.moveTo(p.x, p.y);
+    else c.lineTo(p.x, p.y);
+  }
+  for (int i = segs; i >= 0; i--) {
+    double w = widthAt(i / double(segs)) * 0.5;
+    vec2 p = pts[i] - norm[i] * w;
+    c.lineTo(p.x, p.y);
+  }
+  c.closePath();
+  c.fillStyle(col);
+  c.fill();
+}
+
+// 3-stop directional hair gradient matching engine/src/kit/people_draw.cpp::shadeHair
+void fillHairShaded(Canvas& c, double x0, double y0, double x1, double y1, const std::string& col, const std::string& hi, const std::string& dark) {
+  c.fillStyle(col);
+  c.fill();
+  Gradient g = c.createLinearGradient(x0, y0, x1, y1);
+  g.addColorStop(0.0, hi)
+      .addColorStop(0.28, "rgba(255,255,255,0)")
+      .addColorStop(0.58, "rgba(0,0,0,0)")
+      .addColorStop(0.72, dark)
+      .addColorStop(1.0, dark);
+  c.globalAlpha(0.78);
+  c.fillStyle(Paint(g));
+  c.fill();
+  c.globalAlpha(1.0);
+}
+
+// Cloth weave + subtle thread texture inside any currently-clipped garment shape
+void drawClothTexture(Canvas& c, double xMin, double yMin, double xMax, double yMax,
+                      const std::string& lightCol, const std::string& darkCol, int seed, int count = 75) {
+  rng wr(seed);
+  double W = xMax - xMin, H = yMax - yMin;
+  for (int i = 0; i < count; i++) {
+    double fx = xMin + wr() * W;
+    double fy = yMin + wr() * H;
+    double len = 2.0 + wr() * 4.5;
+    double dy = (wr() - 0.5) * 1.2;
+    inkLine(c, {fx, fy}, {fx + len, fy + dy}, (i % 3 == 0) ? lightCol : darkCol, 1.0 + wr() * 0.7);
+  }
+}
+
 void filledEllipse(Canvas& c, double x, double y, double rx, double ry, double rot, const std::string& fill, const std::string& stroke = INK, double sw = 0) {
   c.beginPath();
   c.ellipse(x, y, rx, ry, rot, 0, 2 * PI);
@@ -436,39 +501,46 @@ void drawTorsoAndShoulders(Canvas& c, const RigSpec& s, double neckY, double hip
   torsoPath();
   c.clip();
 
-  // Soft shade band + subtle chin shadow under neck
+  // Soft shade band + subtle chin shadow under neck + lit left edge satin sheen
   Gradient g = c.createLinearGradient(-hW, 0, hW + 10, 0);
-  g.addColorStop(0.0, "rgba(255,248,230,0.18)")
-      .addColorStop(0.55, "rgba(255,248,230,0)")
-      .addColorStop(0.75, "rgba(42,56,102,0.24)")
-      .addColorStop(1.0, "rgba(28,38,74,0.44)");
+  g.addColorStop(0.0, "rgba(255,248,230,0.22)")
+      .addColorStop(0.35, "rgba(255,248,230,0.04)")
+      .addColorStop(0.62, "rgba(38,52,96,0.16)")
+      .addColorStop(0.80, "rgba(32,44,86,0.34)")
+      .addColorStop(1.0, "rgba(24,34,68,0.52)");
   c.fillStyle(Paint(g));
   c.fillRect(-hW - 30, neckY - 30, (hW + 30) * 2, H + 80);
 
   Gradient chin = c.createLinearGradient(0, neckY - 10, 0, neckY + H * 0.25);
-  chin.addColorStop(0.0, "rgba(38,48,88,0.35)").addColorStop(1.0, "rgba(38,48,88,0)");
+  chin.addColorStop(0.0, "rgba(38,48,88,0.38)").addColorStop(1.0, "rgba(38,48,88,0)");
   c.fillStyle(Paint(chin));
   c.fillRect(-hW - 20, neckY - 10, (hW + 20) * 2, H * 0.28);
 
-  // Subtle fabric weave flecks (matching people_cast.cpp)
-  rng wr(17);
-  for (int i = 0; i < 40; i++) {
-    double fx = (wr() - 0.5) * hW * 1.9;
-    double fy = neckY + wr() * H;
-    inkLine(c, {fx, fy}, {fx + 3.0, fy - 0.5}, i % 2 ? "rgba(255,255,255,0.14)" : "rgba(16,32,48,0.16)", 1.3);
-  }
+  // Rich fabric weave flecks (matching people_cast.cpp::weave)
+  drawClothTexture(c, -hW, neckY, hW, hipY + 12, "rgba(255,255,255,0.18)", "rgba(12,24,36,0.22)", 17, 90);
 
-  // Lower ribbing / hem band
+  // Lower ribbing / hem band with knit vertical lines
   if (s.upper == UpperStyle::Jacket || s.upper == UpperStyle::Hoodie || s.upper == UpperStyle::Cardigan) {
     c.fillStyle(s.topShade);
-    c.fillRect(-hW - 20, hipY - 8, (hW + 20) * 2, 36);
-    inkLine(c, {-hW, hipY - 8}, {hW, hipY - 8}, "rgba(20,24,36,0.45)", 2.2);
+    c.fillRect(-hW - 20, hipY - 10, (hW + 20) * 2, 38);
+    for (int i = -12; i <= 12; i++) {
+      double rx = i * 7.5 + shift * 0.5;
+      inkLine(c, {rx, hipY - 7}, {rx * 0.98, hipY + 20}, "rgba(12,20,30,0.42)", 1.5);
+    }
+    inkLine(c, {-hW, hipY - 10}, {hW, hipY - 10}, "rgba(16,22,32,0.60)", 2.4);
+    inkLine(c, {-hW, hipY - 7}, {hW, hipY - 7}, "rgba(255,255,255,0.14)", 1.2);
   }
+
+  // Waist & elbow crease folds (tapered cloth wrinkles)
+  drawTaperedWave(c, {-wW + 4, neckY + H * 0.52}, {-wW + 18, neckY + H * 0.56}, {-wW + 24, neckY + H * 0.55}, {-wW + 34, neckY + H * 0.53}, 2.0, 3.8, 0.5, "rgba(12,24,36,0.28)", 10);
+  drawTaperedWave(c, {wW - 4, neckY + H * 0.54}, {wW - 18, neckY + H * 0.58}, {wW - 24, neckY + H * 0.57}, {wW - 34, neckY + H * 0.55}, 2.0, 3.8, 0.5, "rgba(12,24,36,0.28)", 10);
+  drawTaperedWave(c, {shift - 8, hipY - 12}, {shift - 13, hipY - 22}, {shift - 11, hipY - 30}, {shift - 9, hipY - 38}, 1.5, 3.0, 0.5, "rgba(12,24,36,0.26)", 10);
+  drawTaperedWave(c, {shift + 9, hipY - 12}, {shift + 14, hipY - 20}, {shift + 12, hipY - 27}, {shift + 10, hipY - 33}, 1.5, 3.0, 0.5, "rgba(12,24,36,0.26)", 10);
 
   // Level 2 & 3: Outfit details with thin/medium ink hierarchy
   switch (s.upper) {
     case UpperStyle::Jacket: {
-      // Open tee triangle + sculpted collar flaps + dashed zip + orange pull
+      // Open tee triangle + sculpted collar flaps + dashed zip + orange pull + pockets
       c.beginPath();
       c.moveTo(shift - 22, neckY - 14);
       c.lineTo(shift + 22, neckY - 14);
@@ -479,8 +551,10 @@ void drawTorsoAndShoulders(Canvas& c, const RigSpec& s, double neckY, double hip
       c.strokeStyle(INK);
       c.lineWidth(2.4);
       c.stroke();
+      inkLine(c, {shift - 16, neckY + 4}, {shift, neckY + 18}, "#cdbf9f", 2.0);
+      inkLine(c, {shift, neckY + 18}, {shift + 16, neckY + 4}, "#cdbf9f", 2.0);
 
-      // Collar flaps
+      // Collar flaps with highlight stitch
       for (double sx : {-1.0, 1.0}) {
         c.beginPath();
         c.moveTo(shift + sx * 22, neckY - 14);
@@ -493,18 +567,27 @@ void drawTorsoAndShoulders(Canvas& c, const RigSpec& s, double neckY, double hip
         c.strokeStyle(INK);
         c.lineWidth(2.6);
         c.stroke();
+        inkLine(c, {shift + sx * 29, neckY + 2}, {shift + sx * 21, neckY + 34}, "rgba(255,255,255,0.28)", 1.5);
       }
       // Raglan seams (thin)
-      inkLine(c, {shift - 26, neckY + 6}, {-shW + 2, neckY + 60}, "rgba(12,60,64,0.65)", 2.0);
-      inkLine(c, {shift + 26, neckY + 6}, {shW - 2, neckY + 60}, "rgba(12,60,64,0.65)", 2.0);
+      inkLine(c, {shift - 26, neckY + 6}, {-shW + 2, neckY + 60}, "rgba(12,48,52,0.72)", 2.0);
+      inkLine(c, {shift + 26, neckY + 6}, {shW - 2, neckY + 60}, "rgba(12,48,52,0.72)", 2.0);
+      // Slanted hip pockets with highlight stitch
+      for (double sx : {-1.0, 1.0}) {
+        double px = shift * 0.8 + sx * 30;
+        inkLine(c, {px - sx * 5, hipY - 42}, {px + sx * 6, hipY - 16}, s.topShade, 3.8);
+        inkLine(c, {px - sx * 7, hipY - 40}, {px + sx * 4, hipY - 16}, "rgba(255,255,255,0.32)", 1.3);
+      }
       // Zipper + orange pull
-      inkLine(c, {shift, neckY + 52}, {shift, hipY + 22}, s.topShade, 3.8);
+      inkLine(c, {shift, neckY + 52}, {shift, hipY + 22}, s.topShade, 4.0);
       c.setLineDash({2.5, 2.5});
       inkLine(c, {shift, neckY + 54}, {shift, hipY + 22}, "#dfe4e6", 2.0);
       c.setLineDash({});
-      inkLine(c, {shift - 1, neckY + 58}, {shift - 1, neckY + 70}, s.trimCol, 3.0);
-      // Chest pocket
-      inkLine(c, {shift + 18, neckY + 64}, {shift + 38, neckY + 60}, s.topShade, 3.2);
+      inkLine(c, {shift - 1, neckY + 58}, {shift - 1, neckY + 70}, s.trimCol, 3.2);
+      // Chest zip pocket + orange pull
+      inkLine(c, {shift + 17, neckY + 65}, {shift + 38, neckY + 60}, s.topShade, 4.0);
+      inkLine(c, {shift + 19, neckY + 64}, {shift + 36, neckY + 60}, "#d7dde0", 1.3);
+      inkLine(c, {shift + 37, neckY + 61}, {shift + 38, neckY + 70}, s.trimCol, 2.8);
       break;
     }
     case UpperStyle::Hoodie: {
@@ -645,78 +728,119 @@ void drawHeadAndFace(Canvas& c, const RigSpec& s, vec2 headC, double yaw, double
   c.fillStyle(s.skin);
   c.fill();
 
-  // Soft cool blue shade at edge
+  // Soft cool blue shade at edge + warm lit rim matching people_draw.cpp::shadeHead
   c.save();
   headShapePath();
   c.clip();
-  Gradient g = c.createRadialGradient(-34, -30, 58, -34, -30, 148);
+  Gradient g = c.createRadialGradient(-38, -32, 62, -38, -32, 152);
   g.addColorStop(0.0, "rgba(180,192,235,0)")
-      .addColorStop(0.66, "rgba(165,180,228,0.16)")
-      .addColorStop(1.0, "rgba(130,148,210,0.42)");
+      .addColorStop(0.42, "rgba(180,192,235,0.14)")
+      .addColorStop(0.72, "rgba(165,180,228,0.48)")
+      .addColorStop(0.92, "rgba(140,162,224,0.84)")
+      .addColorStop(1.0, "rgba(134,174,255,0.92)");
   c.fillStyle(Paint(g));
   c.fillRect(-rx - 20, -ry - 20, (rx + 20) * 2, (ry + 20) * 2);
 
-  // Sideburn / temple hair inside head clip so hair meets the forehead & ears naturally
+  // Subtle warm peach rim catchlight on the lit left cheek
+  c.beginPath();
+  c.arc(0, 0, rx - 7, PI * 0.72, PI * 1.18);
+  c.strokeStyle("rgba(240,176,128,0.52)");
+  c.lineWidth(2.6);
+  c.stroke();
+
+  // Sideburn / temple hair inside head clip with pointed ear-side locks + hair shading
   if (s.hair == HairStyle::Quiff || s.hair == HairStyle::Spiky || s.hair == HairStyle::Curls) {
     c.beginPath();
-    c.moveTo(-rx - 10, 14);
-    c.quadraticCurveTo(-rx + 14, -44, 0, -ry * 0.56);
-    c.quadraticCurveTo(rx - 14, -44, rx + 10, 14);
-    c.lineTo(rx + 14, -ry - 20);
-    c.lineTo(-rx - 14, -ry - 20);
+    c.moveTo(-rx - 6, 22);
+    c.quadraticCurveTo(-rx + 12, 8, -rx + 16, -24);
+    c.quadraticCurveTo(-rx + 24, -52, 0, -ry * 0.62);
+    c.quadraticCurveTo(rx - 24, -52, rx - 16, -24);
+    c.quadraticCurveTo(rx - 12, 8, rx + 6, 22);
+    c.lineTo(rx + 16, -ry - 20);
+    c.lineTo(-rx - 16, -ry - 20);
     c.closePath();
-    c.fillStyle(s.hairCol);
-    c.fill();
+    fillHairShaded(c, -rx, -ry, rx, 10, s.hairCol, s.hairHi, s.hairDark);
     c.strokeStyle(INK);
-    c.lineWidth(4.5);
+    c.lineWidth(4.2);
     c.stroke();
+    // Sideburn fiber strokes
+    drawTaperedWave(c, {-rx + 16, -28}, {-rx + 10, -12}, {-rx + 11, 2}, {-rx + 8, 16}, 3.2, 2.2, 0.4, s.hairDark, 8);
+    drawTaperedWave(c, {rx - 16, -28}, {rx - 10, -12}, {rx - 11, 2}, {rx - 8, 16}, 3.2, 2.2, 0.4, s.hairDark, 8);
   } else if (s.hair == HairStyle::Buzz) {
-    filledEllipse(c, yaw * 8, -ry + 24, rx * 0.94, 34, 0, s.hairDark);
+    c.beginPath();
+    c.ellipse(yaw * 8, -ry + 24, rx * 0.94, 34, 0, 0, 2 * PI);
+    fillHairShaded(c, -rx, -ry, rx, -20, s.hairCol, s.hairHi, s.hairDark);
+    // Fine short buzz hair hatch
+    rng bz(29);
+    for (int i = 0; i < 45; i++) {
+      double bx = (bz() - 0.5) * rx * 1.5;
+      double by = -ry + 8 + bz() * 34;
+      inkLine(c, {bx, by}, {bx + 1.5, by + 3.5}, s.hairDark, 1.4);
+    }
   }
   c.restore();
 
-  // Top crest / fringe lock
+  // Top crest / fringe lock with wavy tapered hair fibers
   if (s.hair != HairStyle::Bald) {
     double fx = yaw * 14.0;
     if (s.hair == HairStyle::Quiff) {
-      // Sculpted swooping quiff lock + strand lines (matching cast.jpg Max)
+      // Sculpted asymmetric quiff sweeping up into a crisp crest peak (matching cast.jpg Max)
       auto quiffPath = [&](double expand) {
         c.beginPath();
-        c.moveTo(fx - 64 - expand, -ry + 28);
-        c.quadraticCurveTo(fx - 74 - expand, -ry - 26 - expand, fx - 6, -ry - 42 - expand);
-        c.quadraticCurveTo(fx + 62 + expand, -ry - 48 - expand, fx + 78 + expand, -ry - 14);
-        c.quadraticCurveTo(fx + 68 + expand, -ry + 18, fx + 44, -ry + 22);
-        c.quadraticCurveTo(fx + 2, -ry + 12, fx - 64 - expand, -ry + 28);
+        c.moveTo(fx - 68 - expand, -ry + 32);
+        c.bezierCurveTo(fx - 82 - expand, -ry - 18 - expand, fx - 24, -ry - 56 - expand, fx + 44, -ry - 60 - expand);
+        c.lineTo(fx + 86 + expand, -ry - 34 - expand);
+        c.lineTo(fx + 72 + expand, -ry - 22);
+        c.lineTo(fx + 96 + expand, -ry - 8);
+        c.bezierCurveTo(fx + 80 + expand, -ry + 24, fx + 36, -ry + 18, fx - 4, -ry + 18);
+        c.quadraticCurveTo(fx - 40, -ry + 20, fx - 68 - expand, -ry + 32);
         c.closePath();
       };
-      quiffPath(6.0);
+      // Cut-out hair thickness offset
+      c.save();
+      c.translate(3.5, 4.0);
+      quiffPath(5.0);
+      c.fillStyle(INK);
+      c.fill();
+      c.restore();
+
+      quiffPath(4.8);
       c.fillStyle(INK);
       c.fill();
       quiffPath(0.0);
-      c.fillStyle(s.hairCol);
-      c.fill();
-      filledEllipse(c, fx + 2, -ry - 18, 34, 10, -0.18, s.hairHi);
-      inkLine(c, {fx - 34, -ry + 6}, {fx + 38, -ry - 18}, INK, 3.0);
-      inkLine(c, {fx - 14, -ry + 14}, {fx + 50, -ry - 4}, INK, 2.6);
+      fillHairShaded(c, fx - 60, -ry - 48, fx + 84, -ry + 18, s.hairCol, s.hairHi, s.hairDark);
+
+      // Glossy highlight wave + 5 wavy tapered hair fibers (root -> S-wave -> fine tip)
+      drawTaperedWave(c, {fx - 52, -ry + 2}, {fx - 26, -ry - 32}, {fx + 18, -ry - 44}, {fx + 54, -ry - 34}, 2.0, 9.5, 1.0, s.hairHi, 14);
+      drawTaperedWave(c, {fx - 56, -ry + 14}, {fx - 24, -ry - 16}, {fx + 14, -ry - 32}, {fx + 58, -ry - 26}, 4.8, 3.6, 0.5, INK, 14);
+      drawTaperedWave(c, {fx - 28, -ry + 14}, {fx + 2, -ry - 10}, {fx + 32, -ry - 20}, {fx + 74, -ry - 14}, 4.4, 3.2, 0.5, INK, 14);
+      drawTaperedWave(c, {fx + 6, -ry + 12}, {fx + 30, -ry - 2}, {fx + 52, -ry - 8}, {fx + 78, -ry - 2}, 4.0, 2.8, 0.4, INK, 12);
+      drawTaperedWave(c, {fx - 40, -ry - 14}, {fx - 8, -ry - 34}, {fx + 28, -ry - 42}, {fx + 64, -ry - 30}, 2.4, 1.8, 0.3, s.hairDark, 12);
     } else if (s.hair == HairStyle::Spiky) {
       for (int i = -2; i <= 2; i++) {
+        double sx0 = fx + i * 26;
         c.beginPath();
-        c.moveTo(fx + i * 26 - 20, -ry + 24);
-        c.lineTo(fx + i * 30, -ry - 26 - (i == 0 ? 12 : 0));
-        c.lineTo(fx + i * 26 + 20, -ry + 24);
+        c.moveTo(sx0 - 20, -ry + 24);
+        c.quadraticCurveTo(sx0 - 6, -ry - 6, sx0 + i * 4, -ry - 28 - (i == 0 ? 12 : 0));
+        c.quadraticCurveTo(sx0 + 10, -ry - 4, sx0 + 20, -ry + 24);
         c.closePath();
         c.strokeStyle(INK);
-        c.lineWidth(7.5);
+        c.lineWidth(7.0);
         c.stroke();
-        c.fillStyle(s.hairCol);
-        c.fill();
+        fillHairShaded(c, sx0 - 16, -ry - 28, sx0 + 16, -ry + 16, s.hairCol, s.hairHi, s.hairDark);
+        drawTaperedWave(c, {sx0 - 2, -ry + 16}, {sx0 - 4, -ry}, {sx0, -ry - 12}, {sx0 + i * 3, -ry - 22 - (i == 0 ? 10 : 0)}, 3.4, 2.2, 0.4, s.hairDark, 10);
       }
     } else if (s.hair == HairStyle::Curls) {
       for (int i = -3; i <= 3; i++) {
         double cx = fx + i * 24;
-        double cy = -ry + 12 + std::fabs(i) * 5;
+        double cy = -ry + 10 + std::fabs(i) * 5;
         filledCircle(c, cx, cy, 24, INK);
-        filledCircle(c, cx, cy, 18.5, s.hairCol);
+        c.beginPath();
+        c.arc(cx, cy, 18.5, 0, 2 * PI);
+        fillHairShaded(c, cx - 18, cy - 18, cx + 18, cy + 18, s.hairCol, s.hairHi, s.hairDark);
+        // Spiral curl fiber inside each curl
+        drawTaperedWave(c, {cx - 9, cy + 4}, {cx - 10, cy - 10}, {cx + 10, cy - 10}, {cx + 6, cy + 5}, 3.2, 2.4, 0.5, INK, 10);
+        drawTaperedWave(c, {cx - 6, cy - 8}, {cx, cy - 12}, {cx + 8, cy - 8}, {cx + 10, cy}, 2.2, 1.6, 0.3, s.hairHi, 8);
       }
     } else if (s.hair == HairStyle::Bob || s.hair == HairStyle::Ponytail) {
       c.beginPath();
@@ -725,8 +849,17 @@ void drawHeadAndFace(Canvas& c, const RigSpec& s, vec2 headC, double yaw, double
       c.fill();
       c.beginPath();
       c.roundRect(-rx + 5, -ry, rx * 2 - 10, 48, 22);
-      c.fillStyle(s.hairCol);
-      c.fill();
+      fillHairShaded(c, -rx, -ry, rx, -20, s.hairCol, s.hairHi, s.hairDark);
+      // Glossy fringe waves + fiber lines
+      drawTaperedWave(c, {-rx + 26, -ry + 14}, {-20, -ry + 4}, {20, -ry + 4}, {rx - 26, -ry + 14}, 2.5, 6.5, 1.5, s.hairHi, 12);
+      for (int i = -2; i <= 2; i++) {
+        double bx = i * 26.0 + fx * 0.4;
+        drawTaperedWave(c, {bx, -ry + 6}, {bx - 4, -ry + 20}, {bx + 3, -ry + 32}, {bx - 2, -ry + 44}, 3.0, 2.0, 0.4, INK, 10);
+      }
+      if (s.hair == HairStyle::Ponytail) {
+        double px = -yaw * 20 + (yaw >= 0 ? -rx - 16 : rx + 16);
+        drawTaperedWave(c, {px, -28}, {px + (yaw >= 0 ? -10 : 10), -6}, {px + (yaw >= 0 ? 6 : -6), 14}, {px - 2, 32}, 4.0, 2.8, 0.5, INK, 12);
+      }
     }
   }
 
@@ -887,8 +1020,8 @@ RigSpec presetMaxRig() {
   r.upper = UpperStyle::Jacket;
   r.shoulder = ShoulderStyle::Rounded;
   r.sleeve = SleeveStyle::Long;
-  r.topCol = "#168c8a";
-  r.topShade = "#0c5458";
+  r.topCol = "#127a7c";
+  r.topShade = "#0a4d50";
   r.handStyle = HandStyle::Cartoon4;
   r.lower = LowerStyle::Pants;
   r.lowerCol = "#2e3550";
@@ -1121,6 +1254,10 @@ struct ModularActor::Impl {
         double wTop = spec.lower == LowerStyle::Cargo ? 22.0 : spec.lower == LowerStyle::Joggers ? 19.5 : 17.5;
         double wBot = spec.lower == LowerStyle::Joggers ? 11.5 : spec.lower == LowerStyle::Cargo ? 18.0 : 14.5;
         drawCurvedStrip(c, legPts, wTop, wBot, spec.lowerCol, spec.lowerShade, 7.8, false);
+        // Subtle vertical cloth grain, seam topstitch, and knee fold on pants
+        inkLine(c, legPts[1], legPts[10], "rgba(255,255,255,0.12)", 1.3);
+        drawTaperedWave(c, legPts[5] + vec2{-6, -2}, legPts[5] + vec2{-1, 2}, legPts[5] + vec2{3, 1}, legPts[5] + vec2{7, -1}, 1.2, 2.4, 0.4, "rgba(12,18,28,0.34)", 8);
+        inkLine(c, {legEnd.x - wBot * 0.8, legEnd.y - 2}, {legEnd.x + wBot * 0.8, legEnd.y - 2}, "rgba(255,255,255,0.16)", 1.3);
         if (spec.lower == LowerStyle::Cargo) {
           vec2 mid = legPts[5];
           c.fillStyle(spec.lowerShade);
@@ -1181,6 +1318,12 @@ struct ModularActor::Impl {
         std::vector<vec2> sleevePts(curve.pts.begin(), curve.pts.begin() + endIdx + 1);
         double wEnd = spec.sleeve == SleeveStyle::Long ? 10.6 : 13.0;
         drawCurvedStrip(c, sleevePts, 13.5, wEnd, spec.topCol, spec.topShade, 6.6, true);
+        // Sleeve cloth weave flecks & subtle elbow fold
+        int midIdx = (int)sleevePts.size() / 2;
+        drawTaperedWave(c, sleevePts[midIdx] + vec2{-sideSign * 5, -3}, sleevePts[midIdx] + vec2{0, 2}, sleevePts[midIdx] + vec2{sideSign * 4, 2}, sleevePts[midIdx] + vec2{sideSign * 6, -2}, 1.2, 2.5, 0.4, "rgba(12,24,36,0.30)", 8);
+        for (size_t k = 2; k + 2 < sleevePts.size(); k += 3) {
+          inkLine(c, sleevePts[k] + vec2{-sideSign * 3, -2}, sleevePts[k] + vec2{-sideSign * 1, 3}, "rgba(255,255,255,0.16)", 1.1);
+        }
 
         vec2 endPt = sleevePts.back();
         vec2 tan = endPt - sleevePts[sleevePts.size() - 2];
