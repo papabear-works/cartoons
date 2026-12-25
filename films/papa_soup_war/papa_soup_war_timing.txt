@@ -1,0 +1,14 @@
+# papa_soup_war — 52.0 s vertical comedy Short ("Don't Touch Grandpa's Secret Soup!")
+# Varied pacing (3.5–4.8 s) to keep retention sharp and avoid templated structure.
+hook_pot 3.5
+max_sneak 4.2
+wrong_jar 4.5
+dump_splash 4.0
+ivy_warns 4.2
+max_taste 4.5
+milk_sprint 4.3
+maya_fix 4.6
+grandpa_twist 4.6
+park_bench 4.8
+baby_laugh 4.4
+loop_outro 4.4
