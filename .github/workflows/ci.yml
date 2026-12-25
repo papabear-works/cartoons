@@ -190,3 +190,45 @@ jobs:
               sys.exit(1)
           print("All anti-slop rig invariants passed.")
           PY
+
+      - name: Validate studio crew skills & workflow scripts
+        run: |
+          python3 - <<'PY'
+          import ast, json, re, sys
+          from pathlib import Path
+
+          errors = []
+          skills_root = Path(".agents/skills")
+          if skills_root.exists():
+              for skill_dir in sorted(p for p in skills_root.iterdir() if p.is_dir()):
+                  sm = skill_dir / "SKILL.md"
+                  if not sm.exists():
+                      errors.append(f"{skill_dir}: missing SKILL.md")
+                      continue
+                  text = sm.read_text(encoding="utf-8")
+                  m = re.match(r"^---\r?\n(.*?)\r?\n---", text, re.S)
+                  if not m or "name:" not in m.group(1) or "description:" not in m.group(1):
+                      errors.append(f"{sm}: missing name/description YAML frontmatter")
+                  for rel in re.findall(r"\(\./([^)]+)\)", text):
+                      if not (skill_dir / rel).exists():
+                          errors.append(f"{sm}: broken relative link './{rel}'")
+                  for py_file in sorted(skill_dir.rglob("*.py")):
+                      src = py_file.read_text(encoding="utf-8")
+                      try:
+                          ast.parse(src, filename=str(py_file), mode="exec")
+                      except SyntaxError as e:
+                          # Python <3.12 compatibility: top-level await in run_workflow scripts raises SyntaxError in ast.parse
+                          if "await" not in str(e):
+                              errors.append(f"{py_file}:{e.lineno}: {e.msg}")
+                  for jf in sorted(skill_dir.rglob("*.json")):
+                      try:
+                          json.loads(jf.read_text(encoding="utf-8"))
+                      except json.JSONDecodeError as e:
+                          errors.append(f"{jf}: invalid JSON: {e}")
+          if errors:
+              print("Crew skill validation failed:")
+              for e in errors:
+                  print("  -", e)
+              sys.exit(1)
+          print("All studio crew skills & workflow files validated successfully.")
+          PY

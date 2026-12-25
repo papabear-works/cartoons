@@ -9,6 +9,7 @@ Keep the two apart: you can update the skill without touching studio work.
 ```text
 X:\CartoonsStudio\
   .github\workflows\ci.yml     GitHub Actions CI (validates films, timings, voice & rigs)
+  .agents\                     Antigravity workspace rules & 7-role `cinematic-crew` skill/workflow
   .gitignore                   ignores out/, binaries, rendered media, TTS caches
   .cartoonstudio               marker: voice scripts can resolve @ref paths from here
   README.md                    this file

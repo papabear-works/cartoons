@@ -1,0 +1,21 @@
+{
+  "description": "Arguments for the 7-specialist Cinematic Production Crew workflow.",
+  "type": "object",
+  "required": ["film", "brief"],
+  "properties": {
+    "film": {
+      "type": "string",
+      "description": "Scene stem / folder under films/ (e.g. 'ep06_rain_coat' or 'box_tower')."
+    },
+    "brief": {
+      "type": "string",
+      "description": "Story pitch, revision goal, or audit target."
+    },
+    "mode": {
+      "type": "string",
+      "enum": ["produce", "audit"],
+      "default": "produce",
+      "description": "'produce' runs Story -> Design -> Build -> QA -> Ship; 'audit' inspects & polishes an existing film."
+    }
+  }
+}
