@@ -122,6 +122,27 @@ std::shared_ptr<World> walkMotionShot() {
   });
   return w;
 }
+// ------------------------------------------------------------------ shot 5: Adult + Kid + Baby proportions & toddler walk
+std::shared_ptr<World> kidsBabyShot() {
+  auto w = street();
+  auto adult = spawn(*w, presetMaxRig(), {CX - 0.85, WALK_Y, CZ + 0.1});
+  auto kid = spawn(*w, presetKidRig(), {CX + 0.05, WALK_Y, CZ + 0.1});
+  auto baby = spawn(*w, presetBabyRig(), {CX + 1.05, WALK_Y, CZ + 0.2});
+
+  adult->key({.t = 0, .dur = 0, .face = "grin", .pose = "handOnHip"}).live(*w);
+  kid->key({.t = 0, .dur = 0, .face = "grin", .pose = "wave"})
+      .key({.t = 1.4, .dur = 0.25, .ease = "back", .pose = "armsUp", .face = "happy"})
+      .live(*w);
+  baby->key({.t = 0, .dur = 0, .face = "happy", .pose = "armsUp"})
+      .key({.t = 0.15, .dur = 2.4, .ease = "linear", .at = vec3{CX + 0.65, WALK_Y, CZ + 0.2}, .walk = true, .stride = 0.75})
+      .key({.t = 2.6, .dur = 0.2, .ease = "back", .pose = "relaxed", .pop = 0.5})
+      .live(*w);
+
+  w->camera = cameraPath({
+      {.t = 0, .p = {CX + 0.05, 1.25, CZ - 3.65}, .look = vec3{CX + 0.05, 0.95, CZ + 0.15}, .fov = 68, .creep = 0.08},
+  });
+  return w;
+}
 }  // namespace
 
 RK_SCENE(rig_showcase) {
@@ -131,6 +152,7 @@ RK_SCENE(rig_showcase) {
       {"hands_close", 3.0, handsCloseShot},
       {"lower_shoes", 3.0, lowerShoesShot},
       {"walk_motion", 3.0, walkMotionShot},
+      {"kids_baby", 3.0, kidsBabyShot},
   });
   f.captions = {
       {"Engine vs", 0.15, 1.05}, {"Modular Rig", 1.05, 2.25},
@@ -138,6 +160,7 @@ RK_SCENE(rig_showcase) {
       {"2-pass hands", 5.65, 6.80}, {"& curves", 6.80, 8.10},
       {"Pants, shorts", 8.65, 9.75}, {"& shoes", 9.75, 11.10},
       {"Smooth IK", 11.65, 12.85}, {"walk cycle", 12.85, 14.10},
+      {"Adults, kids", 14.65, 15.85}, {"& babies!", 15.85, 17.20},
   };
   return f;
 }

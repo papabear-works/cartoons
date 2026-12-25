@@ -163,9 +163,9 @@ jobs:
                   errors.append(f"Missing texture/fiber helper '{fn}' in custom_rig.cpp or rig_customizer.html.")
 
           # 6. Walk & action kinematics: pose presets, hipBob, and overshoot reach must stay present
-          for sym in ("poseTargets", "hipBob", "reachWithSettle"):
+          for sym in ("poseTargets", "hipBob", "reachWithSettle", "presetKidRig", "presetBabyRig"):
               if sym not in rig_cpp:
-                  errors.append(f"Missing walk/action kinematics helper '{sym}' in custom_rig.cpp.")
+                  errors.append(f"Missing walk/action/age helper '{sym}' in custom_rig.cpp.")
           if "poseTargets" not in rig_html or "hipBob" not in rig_html:
               errors.append("Missing walk/action pose & hipBob kinematics in rig_customizer.html.")
 

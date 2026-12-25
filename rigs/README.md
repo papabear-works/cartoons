@@ -26,18 +26,18 @@ Reusable cut-out character rigs built outside `engine/` using `rk::Canvas`, `Ble
 
 | Category | Enum / Field | Values |
 |---|---|---|
-| Proportions | `scale`, `torsoH`, `shoulderW`, `waistW`, `hipW`, `legLen`, `armLen` | figure units (`1 unit = 0.0028 m`) |
+| Age & proportions | `AgeGroup`, `scale`, `headScale`, `eyeScale`, `pacifier`, `torsoH`, `shoulderW`, `waistW`, `hipW`, `legLen`, `armLen` | `Adult`, `Kid`, `Baby` (`1 unit = 0.0028 m`) |
 | Head shape | `HeadShape` | `Round`, `Oval`, `Square`, `Pear` |
-| Hair | `HairStyle` | `Quiff`, `Bob`, `Curls`, `Ponytail`, `Spiky`, `Buzz`, `Bald` |
+| Hair | `HairStyle` | `Quiff`, `Bob`, `Curls`, `Ponytail`, `Spiky`, `Buzz`, `Bald`, `Pigtails`, `BabyCurl` |
 | Eyewear | `Eyewear` | `None`, `RoundGlasses`, `SquareGlasses`, `Shades` |
 | Facial hair | `FacialHair` | `None`, `Moustache`, `Stubble`, `Beard` |
-| Upper body | `UpperStyle` | `Jacket`, `Hoodie`, `Tee`, `Polo`, `Coat`, `Cardigan`, `Striped` |
+| Upper body | `UpperStyle` | `Jacket`, `Hoodie`, `Tee`, `Polo`, `Coat`, `Cardigan`, `Striped`, `Overalls`, `Onesie` |
 | Shoulders | `ShoulderStyle` | `Rounded`, `Square`, `Sloped`, `Padded` |
 | Sleeves | `SleeveStyle` | `Long`, `Rolled`, `Short`, `Sleeveless` |
 | Hand style | `HandStyle` | `Cartoon4`, `Cartoon5`, `Mitten`, `InkBall` |
 | Hand pose | `HandPose` | `Relaxed`, `Open`, `Point`, `Fist`, `Grip`, `Peace`, `ThumbsUp`, `Wave` |
-| Lower body | `LowerStyle` | `Pants`, `Shorts`, `Cargo`, `Joggers`, `Skirt` |
-| Feet / shoes | `ShoeStyle` | `Sneakers`, `Boots`, `Loafers`, `Sandals`, `Barefoot` |
+| Lower body | `LowerStyle` | `Pants`, `Shorts`, `Cargo`, `Joggers`, `Skirt`, `Diaper` |
+| Feet / shoes | `ShoeStyle` | `Sneakers`, `Boots`, `Loafers`, `Sandals`, `Barefoot`, `Booties` |
 
 ## Built-in presets
 
@@ -46,6 +46,8 @@ Reusable cut-out character rigs built outside `engine/` using `rk::Canvas`, `Ble
 - `presetGusRig()` — Pear head, buzz cut + moustache, mustard cardigan, padded shoulders, rolled sleeves, `Mitten` hands, cargo pants, loafers
 - `presetLeoRig()` — Curls, striped shirt, square shoulders, short sleeves, `Cartoon4` hands, shorts, sandals
 - `presetBuilderRig()` — Square head, spiky hair, shades, orange hoodie, square shoulders, sleeveless, `Cartoon5` hands, joggers, yellow lugged boots
+- `presetKidRig()` — `Kid` age (`scale = 0.72`, `headScale = 1.15`, `eyeScale = 1.12`), `Pigtails` with hair ties, `Overalls`, `Shorts`, red sneakers
+- `presetBabyRig()` — `Baby` age (`scale = 0.50`, `headScale = 1.34`, `eyeScale = 1.24`), `BabyCurl` tuft, `pacifier`, rosy cheeks, `Onesie`, `Diaper`, `Mitten` hands, pink `Booties`
 
 ## Animation keys (`RigKey`)
 
