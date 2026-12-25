@@ -7,7 +7,7 @@ description: Mandatory auto-trigger rules for CartoonsStudio films, modular rigs
 
 When creating, revising, fixing, auditing, or shipping ANY film, series, rig, environment, or voice track in `X:\CartoonsStudio`:
 
-1. **MANDATORY — Auto-Trigger `cinematic-crew`:** Always load `.agents/skills/cinematic-crew/SKILL.md` first and run every task through the **7 experts** (`01 Story Architect` -> `02 DP & Lighting` -> `03 Set & Prop` -> `04 2.5D Animator` -> `05 Voice & Sound` -> `06 QA Critic` -> `07 Release Producer`). For multi-step builds or audits, run `scripts/crew_pipeline.py` via `run_workflow`.
+1. **MANDATORY — Auto-Trigger `cinematic-crew`:** Always load `.agents/skills/cinematic-crew/SKILL.md` first and run every task through the **9 experts** (`01 Story Architect + upfront compliance & virality plan` -> `02 DP & Lighting` -> `03 Set & Prop` -> `04 2.5D Animator` -> `05 Voice & Sound` -> `06 QA Critic` -> `08 Platform Compliance` + `09 Virality & Algorithm` -> `07 Release Producer`). For multi-step builds or audits, run `scripts/crew_pipeline.py` via `run_workflow`.
 2. **Never edit `X:\Cartoons\engine/`**. All custom rigs, cast presets, environments, and helpers live in `X:\CartoonsStudio\`.
 3. **Visual & Audio Invariants (must hold before shipping):**
    - **Captions:** Keep `f.captions` <= 23 chars in the clear `62–78%` band; keep foreground props clear of caption height.
