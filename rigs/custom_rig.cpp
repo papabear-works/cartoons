@@ -378,24 +378,25 @@ struct PosePreset {
 PosePreset poseTargets(const std::string& name, const RigSpec& s) {
   const double sh = s.shoulderW;
   const double bh = s.torsoH;
+  const double hs = s.headScale;
   PosePreset p;
   p.handL = {-sh - 16.0, bh - 12.0};
   p.handR = {sh + 16.0, bh - 12.0};
 
   if (name == "hipsHands") {
-    p.handL = {-s.waistW - 4.0, bh - 18.0};
-    p.handR = {s.waistW + 4.0, bh - 18.0};
+    p.handL = {-s.hipW - 10.0, bh - 18.0};
+    p.handR = {s.hipW + 10.0, bh - 18.0};
     p.poseL = p.poseR = HandPose::Fist;
   } else if (name == "handOnHip") {
-    p.handR = {s.waistW + 4.0, bh - 18.0};
+    p.handR = {s.hipW + 10.0, bh - 18.0};
     p.poseR = HandPose::Fist;
   } else if (name == "armsUp") {
-    p.handL = {-sh - 62.0, -64.0};
-    p.handR = {sh + 62.0, -64.0};
+    p.handL = {-sh - 96.0 * hs, -78.0 * hs};
+    p.handR = {sh + 96.0 * hs, -78.0 * hs};
     p.poseL = p.poseR = HandPose::Open;
     p.tilt = -3.0;
   } else if (name == "wave") {
-    p.handR = {sh + 76.0, -52.0};
+    p.handR = {sh + 104.0 * hs, -44.0 * hs};
     p.poseR = HandPose::Wave;
   } else if (name == "point") {
     p.handR = {sh + 68.0, 12.0};
@@ -476,6 +477,26 @@ void drawShoe(Canvas& c, vec2 ankle, double facingSign, ShoeStyle style,
     c.fill();
     inkLine(c, {-3, 0}, {-1, 13.5}, shoeCol, 5.5);
     inkLine(c, {15, 1}, {18, 13.5}, shoeCol, 5.5);
+    c.restore();
+    return;
+  }
+
+  if (style == ShoeStyle::Booties) {
+    // Soft rounded baby booties with folded knit cuff
+    for (int pass = 0; pass < 2; pass++) {
+      double p = pass == 0 ? 3.5 : 0.0;
+      c.beginPath();
+      c.roundRect(-14 - p, -8 - p, 44 + p * 2, 24 + p * 2, 12 + p);
+      c.fillStyle(pass == 0 ? INK : shoeCol);
+      c.fill();
+    }
+    c.beginPath();
+    c.roundRect(-12, -13, 24, 9, 4);
+    c.fillStyle(soleCol);
+    c.fill();
+    c.strokeStyle(INK);
+    c.lineWidth(2.4);
+    c.stroke();
     c.restore();
     return;
   }
@@ -728,6 +749,46 @@ void drawTorsoAndShoulders(Canvas& c, const RigSpec& s, double neckY, double hip
       for (int i = 0; i < 3; i++) filledCircle(c, shift, neckY + 94 + i * 22, 4.0, s.trimCol, INK, 1.8);
       break;
     }
+    case UpperStyle::Overalls: {
+      // Denim/canvas bib overalls over shirt
+      c.fillStyle(s.topAccent);
+      c.fillRect(-hW - 10, neckY - 12, (hW + 10) * 2, H * 0.44);
+      c.fillStyle(s.topCol);
+      c.fillRect(-wW * 0.72, neckY + H * 0.28, wW * 1.44, H * 0.78);
+      c.strokeStyle(INK);
+      c.lineWidth(2.6);
+      c.strokeRect(-wW * 0.72, neckY + H * 0.28, wW * 1.44, H * 0.78);
+      // Shoulder straps + brass buttons
+      for (double sx : {-1.0, 1.0}) {
+        inkLine(c, {sx * shW * 0.48, neckY - 6}, {sx * wW * 0.52, neckY + H * 0.30}, s.topCol, 13.0);
+        inkLine(c, {sx * shW * 0.48, neckY - 6}, {sx * wW * 0.52, neckY + H * 0.30}, INK, 2.2);
+        filledCircle(c, sx * wW * 0.52, neckY + H * 0.32, 4.4, "#f2c144", INK, 1.8);
+      }
+      // Bib center pocket
+      c.beginPath();
+      c.roundRect(shift - 18, neckY + H * 0.44, 36, 26, 4);
+      c.fillStyle(s.topShade);
+      c.fill();
+      c.strokeStyle(INK);
+      c.lineWidth(2.0);
+      c.stroke();
+      break;
+    }
+    case UpperStyle::Onesie: {
+      // Soft baby romper with Peter Pan collar + snap trim
+      for (double sx : {-1.0, 1.0}) {
+        filledEllipse(c, shift + sx * 16, neckY + 8, 16, 10, sx * 0.25, s.topAccent, INK, 2.2);
+      }
+      c.beginPath();
+      c.roundRect(shift - 22, neckY + 34, 44, 28, 8);
+      c.fillStyle(s.topAccent);
+      c.fill();
+      c.strokeStyle(INK);
+      c.lineWidth(2.0);
+      c.stroke();
+      for (int i = -1; i <= 1; i++) filledCircle(c, shift + i * 16.0, hipY + 8, 3.0, s.trimCol, INK, 1.4);
+      break;
+    }
     case UpperStyle::Tee:
     default: {
       c.beginPath();
@@ -754,10 +815,12 @@ void drawHeadAndFace(Canvas& c, const RigSpec& s, vec2 headC, double yaw, double
   c.save();
   c.translate(headC.x, headC.y);
   c.rotate(rad(tilt));
+  c.scale(s.headScale, s.headScale);
 
   double rx = HEAD_R, ry = HEAD_R * 0.97;
   if (s.headShape == HeadShape::Oval) { rx *= 0.92; ry *= 1.07; }
   else if (s.headShape == HeadShape::Pear) { rx *= 1.02; }
+  else if (s.age == AgeGroup::Baby) { rx *= 1.04; ry *= 0.96; }
 
   auto headShapePath = [&]() {
     if (s.headShape == HeadShape::Square) {
@@ -789,6 +852,14 @@ void drawHeadAndFace(Canvas& c, const RigSpec& s, vec2 headC, double yaw, double
     double px = -yaw * 20 + (yaw >= 0 ? -rx - 16 : rx + 16);
     filledEllipse(c, px, -8, 28, 44, yaw >= 0 ? -0.35 : 0.35, INK);
     filledEllipse(c, px, -8, 22, 37, yaw >= 0 ? -0.35 : 0.35, s.hairCol);
+  } else if (s.hair == HairStyle::Pigtails) {
+    for (double sx : {-1.0, 1.0}) {
+      double px = sx * (rx + 18) - yaw * 14;
+      filledEllipse(c, px, 2, 26, 40, sx * -0.35, INK);
+      filledEllipse(c, px, 2, 20, 34, sx * -0.35, s.hairCol);
+      drawTaperedWave(c, {px, -16}, {px + sx * 8, 2}, {px - sx * 4, 18}, {px + sx * 4, 30}, 3.6, 2.4, 0.4, INK, 10);
+      filledCircle(c, sx * (rx + 2) - yaw * 10, -24, 9.5, s.trimCol, INK, 2.4);
+    }
   } else if (s.hair == HairStyle::Quiff || s.hair == HairStyle::Curls || s.hair == HairStyle::Spiky) {
     // Wrap hair down the sides/temples to ear height so it hugs the head like cast.jpg (not a floating beret!)
     filledEllipse(c, yaw * 6, -14, rx + 8, ry * 0.86, 0, INK);
@@ -930,7 +1001,11 @@ void drawHeadAndFace(Canvas& c, const RigSpec& s, vec2 headC, double yaw, double
         drawTaperedWave(c, {cx - 9, cy + 4}, {cx - 10, cy - 10}, {cx + 10, cy - 10}, {cx + 6, cy + 5}, 3.2, 2.4, 0.5, INK, 10);
         drawTaperedWave(c, {cx - 6, cy - 8}, {cx, cy - 12}, {cx + 8, cy - 8}, {cx + 10, cy}, 2.2, 1.6, 0.3, s.hairHi, 8);
       }
-    } else if (s.hair == HairStyle::Bob || s.hair == HairStyle::Ponytail) {
+    } else if (s.hair == HairStyle::BabyCurl) {
+      // Swooping top curl tuft for babies & toddlers
+      drawTaperedWave(c, {fx - 6, -ry + 4}, {fx - 2, -ry - 32}, {fx + 32, -ry - 30}, {fx + 14, -ry - 10}, 10.5, 3.0, 0.55, s.hairCol, 14);
+      drawTaperedWave(c, {fx + 2, -ry + 2}, {fx + 10, -ry - 16}, {fx + 24, -ry - 14}, {fx + 20, -ry - 2}, 6.5, 2.5, 0.45, s.hairCol, 10);
+    } else if (s.hair == HairStyle::Bob || s.hair == HairStyle::Ponytail || s.hair == HairStyle::Pigtails) {
       c.beginPath();
       c.roundRect(-rx - 1, -ry - 6, rx * 2 + 2, 58, 26);
       c.fillStyle(INK);
@@ -956,42 +1031,45 @@ void drawHeadAndFace(Canvas& c, const RigSpec& s, vec2 headC, double yaw, double
   const double ex = 32.0;
   const double ey = 6.0;
 
-  // Subtle warm cheeks
-  filledEllipse(c, shiftX - 46, ey + 24, 13, 7, 0, "rgba(242,148,136,0.34)");
-  filledEllipse(c, shiftX + 46, ey + 24, 13, 7, 0, "rgba(242,148,136,0.34)");
+  // Subtle warm cheeks (rosier and larger for kids/babies)
+  double cheekR = s.age == AgeGroup::Baby ? 19.0 : s.age == AgeGroup::Kid ? 15.5 : 13.0;
+  double cheekAlpha = s.age == AgeGroup::Baby ? 0.56 : 0.34;
+  filledEllipse(c, shiftX - 46, ey + 24, cheekR, cheekR * 0.56, 0, s.age == AgeGroup::Baby ? "rgba(244,132,126,0.56)" : "rgba(242,148,136,0.34)");
+  filledEllipse(c, shiftX + 46, ey + 24, cheekR, cheekR * 0.56, 0, s.age == AgeGroup::Baby ? "rgba(244,132,126,0.56)" : "rgba(242,148,136,0.34)");
+  (void)cheekAlpha;
 
-  // Eyes matching engine Ball style (dark oval + upper lid + white glint, zero bullseye circles!)
+  // Eyes matching engine Ball style (scaled by eyeScale for bigger kid/baby eyes)
   const bool shock = (face == "shock" || face == "panic" || face == "spot");
   const bool happyArc = (face == "happy" || face == "laugh");
+  const double es = s.eyeScale;
   for (int i = 0; i < 2; i++) {
     double sgn = i == 0 ? -1.0 : 1.0;
     double cx = shiftX + sgn * ex + clamp(gaze.x, -1, 1) * 4.5;
     double cy = ey + clamp(gaze.y, -1, 1) * 3.5;
     bool closed = (blink > 0.5) || (face == "wink" && i == 1);
     if (closed) {
-      inkLine(c, {cx - 12, cy + 2}, {cx + 12, cy + 3}, INK, 4.6);
+      inkLine(c, {cx - 12 * es, cy + 2}, {cx + 12 * es, cy + 3}, INK, 4.6);
     } else if (happyArc) {
       c.beginPath();
-      c.arc(cx, cy + 6, 12, PI + 0.25, 2 * PI - 0.25);
+      c.arc(cx, cy + 6, 12 * es, PI + 0.25, 2 * PI - 0.25);
       c.strokeStyle(INK);
       c.lineWidth(4.8);
       c.lineCap("round");
       c.stroke();
     } else if (face == "wince") {
-      inkLine(c, {cx - 10, cy - 4}, {cx + 7, cy + 1}, INK, 4.4);
-      inkLine(c, {cx + 7, cy + 1}, {cx - 10, cy + 6}, INK, 4.4);
+      inkLine(c, {cx - 10 * es, cy - 4}, {cx + 7 * es, cy + 1}, INK, 4.4);
+      inkLine(c, {cx + 7 * es, cy + 1}, {cx - 10 * es, cy + 6}, INK, 4.4);
     } else if (shock) {
-      filledEllipse(c, cx, cy, 12.0, 15.5, 0, "#ffffff", INK, 3.4);
-      filledCircle(c, cx, cy, 4.2, EYE_DARK);
-      filledCircle(c, cx - 1.5, cy - 1.5, 1.8, "#ffffff");
+      filledEllipse(c, cx, cy, 12.0 * es, 15.5 * es, 0, "#ffffff", INK, 3.4);
+      filledCircle(c, cx, cy, 4.2 * es, EYE_DARK);
+      filledCircle(c, cx - 1.5, cy - 1.5, 1.8 * es, "#ffffff");
     } else {
-      // Classic house-style dark oval Ball + curved upper eyelid + tiny white glint
-      double ryBall = (face == "smug" || face == "suspicious") ? 8.5 : 11.5;
-      filledEllipse(c, cx, cy + 2, 8.2, ryBall, 0, EYE_DARK);
-      filledCircle(c, cx - 2.6, cy - 2.2, 2.8, "#ffffff");
-      // Upper lid arc
+      double ryBall = ((face == "smug" || face == "suspicious") ? 8.5 : 11.5) * es;
+      filledEllipse(c, cx, cy + 2, 8.2 * es, ryBall, 0, EYE_DARK);
+      filledCircle(c, cx - 2.6 * es, cy - 2.2 * es, 2.8 * es, "#ffffff");
+      if (s.age == AgeGroup::Baby) filledCircle(c, cx + 2.2 * es, cy + 3.2 * es, 1.5 * es, "#ffffff");  // extra baby sparkle
       c.beginPath();
-      c.arc(cx, cy + 1, 12.5, PI + 0.35, 2 * PI - 0.35);
+      c.arc(cx, cy + 1, 12.5 * es, PI + 0.35, 2 * PI - 0.35);
       c.strokeStyle(INK);
       c.lineWidth(4.2);
       c.lineCap("round");
@@ -1056,37 +1134,50 @@ void drawHeadAndFace(Canvas& c, const RigSpec& s, vec2 headC, double yaw, double
     c.stroke();
   }
 
-  // Mouth
+  // Mouth (or pacifier for baby)
   double my = ey + 42.0;
-  double talkOpen = (!talk.empty() && talk != "off") ? (0.4 + 0.6 * std::fabs(std::sin(t * 15.0))) : 0.0;
-  if (talkOpen > 0.45 || shock) {
-    filledEllipse(c, shiftX, my, shock ? 16.0 : 19.0, shock ? 18.0 : 10.0 + talkOpen * 9.0, 0, "#5e1e26", INK, 3.8);
-  } else if (face == "grin" || face == "happy") {
+  if (s.pacifier) {
+    filledEllipse(c, shiftX, my, 19.0, 14.0, 0, "#8fd6ff", INK, 3.4);
+    filledCircle(c, shiftX, my + 2, 7.5, "#f5d76e", INK, 2.4);
     c.beginPath();
-    c.arc(shiftX, my - 7, 20, 0.2, PI - 0.2);
-    c.fillStyle("#ffffff");
-    c.fill();
-    c.strokeStyle(INK);
-    c.lineWidth(4.0);
+    c.arc(shiftX, my + 12, 11.0, 0, 2 * PI);
+    c.strokeStyle("#f5f0e6");
+    c.lineWidth(4.5);
     c.stroke();
-  } else if (face == "smug" || face == "wink" || face == "content") {
-    c.beginPath();
-    c.moveTo(shiftX - 16, my - 2);
-    c.quadraticCurveTo(shiftX + 1, my + 11, shiftX + 19, my - 7);
     c.strokeStyle(INK);
-    c.lineWidth(4.4);
-    c.lineCap("round");
-    c.stroke();
-  } else if (face == "nervous" || face == "sad" || face == "wince") {
-    c.beginPath();
-    c.moveTo(shiftX - 16, my + 5);
-    c.quadraticCurveTo(shiftX, my - 8, shiftX + 16, my + 5);
-    c.strokeStyle(INK);
-    c.lineWidth(4.2);
-    c.lineCap("round");
+    c.lineWidth(1.8);
     c.stroke();
   } else {
-    inkLine(c, {shiftX - 14, my}, {shiftX + 14, my}, INK, 4.2);
+    double talkOpen = (!talk.empty() && talk != "off") ? (0.4 + 0.6 * std::fabs(std::sin(t * 15.0))) : 0.0;
+    if (talkOpen > 0.45 || shock) {
+      filledEllipse(c, shiftX, my, shock ? 16.0 : 19.0, shock ? 18.0 : 10.0 + talkOpen * 9.0, 0, "#5e1e26", INK, 3.8);
+    } else if (face == "grin" || face == "happy") {
+      c.beginPath();
+      c.arc(shiftX, my - 7, 20, 0.2, PI - 0.2);
+      c.fillStyle("#ffffff");
+      c.fill();
+      c.strokeStyle(INK);
+      c.lineWidth(4.0);
+      c.stroke();
+    } else if (face == "smug" || face == "wink" || face == "content") {
+      c.beginPath();
+      c.moveTo(shiftX - 16, my - 2);
+      c.quadraticCurveTo(shiftX + 1, my + 11, shiftX + 19, my - 7);
+      c.strokeStyle(INK);
+      c.lineWidth(4.4);
+      c.lineCap("round");
+      c.stroke();
+    } else if (face == "nervous" || face == "sad" || face == "wince") {
+      c.beginPath();
+      c.moveTo(shiftX - 16, my + 5);
+      c.quadraticCurveTo(shiftX, my - 8, shiftX + 16, my + 5);
+      c.strokeStyle(INK);
+      c.lineWidth(4.2);
+      c.lineCap("round");
+      c.stroke();
+    } else {
+      inkLine(c, {shiftX - 14, my}, {shiftX + 14, my}, INK, 4.2);
+    }
   }
 
   if (sweat > 0.1) {
@@ -1219,6 +1310,74 @@ RigSpec presetBuilderRig() {
   return r;
 }
 
+RigSpec presetKidRig() {
+  RigSpec r;
+  r.name = "kid_rig";
+  r.age = AgeGroup::Kid;
+  r.scale = 0.72;
+  r.headScale = 1.15;
+  r.eyeScale = 1.12;
+  r.torsoH = 148.0;
+  r.shoulderW = 54.0;
+  r.waistW = 50.0;
+  r.hipW = 58.0;
+  r.legLen = 176.0;
+  r.armLen = 148.0;
+  r.hair = HairStyle::Pigtails;
+  r.hairCol = "#8a4224";
+  r.hairDark = "#522412";
+  r.hairHi = "#be643a";
+  r.upper = UpperStyle::Overalls;
+  r.shoulder = ShoulderStyle::Rounded;
+  r.sleeve = SleeveStyle::Short;
+  r.topCol = "#3a60a8";
+  r.topShade = "#264078";
+  r.topAccent = "#f7efdd";
+  r.trimCol = "#f06878";
+  r.handStyle = HandStyle::Cartoon4;
+  r.lower = LowerStyle::Shorts;
+  r.lowerCol = "#3a60a8";
+  r.lowerShade = "#264078";
+  r.shoes = ShoeStyle::Sneakers;
+  r.shoeCol = "#e85048";
+  return r;
+}
+
+RigSpec presetBabyRig() {
+  RigSpec r;
+  r.name = "baby_rig";
+  r.age = AgeGroup::Baby;
+  r.scale = 0.50;
+  r.headScale = 1.34;
+  r.eyeScale = 1.24;
+  r.torsoH = 112.0;
+  r.shoulderW = 48.0;
+  r.waistW = 54.0;
+  r.hipW = 60.0;
+  r.legLen = 104.0;
+  r.armLen = 108.0;
+  r.pacifier = true;
+  r.hair = HairStyle::BabyCurl;
+  r.hairCol = "#b87438";
+  r.hairDark = "#78461c";
+  r.hairHi = "#e09c5a";
+  r.upper = UpperStyle::Onesie;
+  r.shoulder = ShoulderStyle::Rounded;
+  r.sleeve = SleeveStyle::Short;
+  r.topCol = "#9bd8f0";
+  r.topShade = "#6fb2d0";
+  r.topAccent = "#ffffff";
+  r.trimCol = "#f4b45c";
+  r.handStyle = HandStyle::Mitten;
+  r.lower = LowerStyle::Diaper;
+  r.lowerCol = "#f7f5f0";
+  r.lowerShade = "#dce2ea";
+  r.shoes = ShoeStyle::Booties;
+  r.shoeCol = "#f4a6b8";
+  r.soleCol = "#ffffff";
+  return r;
+}
+
 // ================================================================== ModularActor implementation
 struct ModularActor::Impl {
   RigSpec spec;
@@ -1254,7 +1413,7 @@ struct ModularActor::Impl {
       shadow = mesh(circleGeo(0.28, 24), smat, {0, 0.002, 0}, quat::axis({1, 0, 0}, -PI / 2));
       shadow->cast = false;
       shadow->receive = false;
-      shadow->scl = {1.05, 0.55, 1.0};
+      shadow->scl = {1.05 * spec.scale, 0.55 * spec.scale, 1.0};
       pivot->add(shadow);
     }
   }
@@ -1406,7 +1565,7 @@ struct ModularActor::Impl {
     const double ankleY = -22.0;
     const double hipY = ankleY - spec.legLen * (1.0 - 0.18 * squat) + bodyBobY;
     const double neckY = hipY - spec.torsoH + breath - pop * 16.0 + headCounterY;
-    const vec2 headC{std::sin(rad(lean)) * 16.0, neckY - HEAD_R * 0.94};
+    const vec2 headC{std::sin(rad(lean)) * 16.0, neckY - HEAD_R * 0.94 * spec.headScale};
 
     // -------------------------------------------------------------- continuous 2-pass legs with heel-strike & toe-pitch
     const double sideWalk = walking ? std::fabs(strideDirX) * walkPower : 0.0;
@@ -1434,8 +1593,9 @@ struct ModularActor::Impl {
 
     auto drawLeg = [&](vec2 hip, vec2 legEnd, vec2 ank, double sideSign, double air, double shoeTilt, double shoeFace) {
       auto legPts = sampleLegCurve(hip, legEnd, sideSign, squat, walking ? walkPower : 0.0, strideDirX, air, walkStrut, 12);
-      if (spec.lower == LowerStyle::Shorts || spec.lower == LowerStyle::Skirt) {
-        drawCurvedStrip(c, legPts, 10.5, 8.5, spec.skin, "rgba(170,150,145,0.22)", 6.8, false);
+      if (spec.lower == LowerStyle::Shorts || spec.lower == LowerStyle::Skirt || spec.lower == LowerStyle::Diaper) {
+        double legW = spec.age == AgeGroup::Baby ? 13.5 : 10.5;
+        drawCurvedStrip(c, legPts, legW, legW - 2.2, spec.skin, "rgba(170,150,145,0.22)", 6.8, false);
         if (spec.lower == LowerStyle::Shorts) {
           std::vector<vec2> shPts(legPts.begin(), legPts.begin() + 6);
           drawCurvedStrip(c, shPts, 21.0, 18.5, spec.lowerCol, spec.lowerShade, 7.6, false);
@@ -1469,6 +1629,27 @@ struct ModularActor::Impl {
     } else {
       drawLeg(hipL, legEndL, ankL, -1.0, airL, shoeTiltL, faceL);
       drawLeg(hipR, legEndR, ankR, 1.0, airR, shoeTiltR, faceR);
+    }
+
+    if (spec.lower == LowerStyle::Diaper) {
+      // Soft rounded diaper brief with side tabs
+      c.beginPath();
+      c.moveTo(-spec.hipW - 4, hipY - 2);
+      c.lineTo(spec.hipW + 4, hipY - 2);
+      c.quadraticCurveTo(spec.hipW + 10, hipY + 38, 12, hipY + 42);
+      c.lineTo(0, hipY + 34);
+      c.lineTo(-12, hipY + 42);
+      c.quadraticCurveTo(-spec.hipW - 10, hipY + 38, -spec.hipW - 4, hipY - 2);
+      c.closePath();
+      c.strokeStyle(INK);
+      c.lineWidth(7.5);
+      c.lineJoin("round");
+      c.stroke();
+      c.fillStyle(spec.lowerCol);
+      c.fill();
+      for (double sx : {-1.0, 1.0}) {
+        inkLine(c, {sx * (spec.hipW - 12), hipY + 10}, {sx * spec.hipW, hipY + 10}, spec.lowerShade, 5.0);
+      }
     }
 
     if (spec.lower == LowerStyle::Skirt) {

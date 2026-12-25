@@ -230,6 +230,8 @@
       <button data-preset="gus">Gus</button>
       <button data-preset="leo">Leo</button>
       <button data-preset="builder">Builder</button>
+      <button data-preset="kid">Kid</button>
+      <button data-preset="baby">Baby</button>
       <button id="btnRandom" class="primary">Randomize</button>
     </div>
 
@@ -237,13 +239,17 @@
       <h2>Identity &amp; Proportions</h2>
       <div class="grid">
         <div class="field"><label>Name</label><input id="name" type="text" /></div>
-        <div class="field"><label>Scale <span id="v_scale"></span></label><input id="scale" type="range" min="0.8" max="1.15" step="0.01" /></div>
-        <div class="field"><label>Shoulder W <span id="v_shoulderW"></span></label><input id="shoulderW" type="range" min="48" max="84" step="1" /></div>
-        <div class="field"><label>Waist W <span id="v_waistW"></span></label><input id="waistW" type="range" min="42" max="86" step="1" /></div>
-        <div class="field"><label>Hip W <span id="v_hipW"></span></label><input id="hipW" type="range" min="52" max="88" step="1" /></div>
-        <div class="field"><label>Torso H <span id="v_torsoH"></span></label><input id="torsoH" type="range" min="150" max="220" step="2" /></div>
-        <div class="field"><label>Leg Len <span id="v_legLen"></span></label><input id="legLen" type="range" min="200" max="290" step="2" /></div>
-        <div class="field"><label>Arm Len <span id="v_armLen"></span></label><input id="armLen" type="range" min="155" max="235" step="2" /></div>
+        <div class="field"><label>Age Group</label><select id="age"></select></div>
+        <div class="field"><label>Scale <span id="v_scale"></span></label><input id="scale" type="range" min="0.4" max="1.15" step="0.01" /></div>
+        <div class="field"><label>Head Scale <span id="v_headScale"></span></label><input id="headScale" type="range" min="0.85" max="1.45" step="0.01" /></div>
+        <div class="field"><label>Eye Scale <span id="v_eyeScale"></span></label><input id="eyeScale" type="range" min="0.85" max="1.35" step="0.01" /></div>
+        <div class="field"><label>Shoulder W <span id="v_shoulderW"></span></label><input id="shoulderW" type="range" min="40" max="84" step="1" /></div>
+        <div class="field"><label>Waist W <span id="v_waistW"></span></label><input id="waistW" type="range" min="40" max="86" step="1" /></div>
+        <div class="field"><label>Hip W <span id="v_hipW"></span></label><input id="hipW" type="range" min="44" max="88" step="1" /></div>
+        <div class="field"><label>Torso H <span id="v_torsoH"></span></label><input id="torsoH" type="range" min="90" max="220" step="2" /></div>
+        <div class="field"><label>Leg Len <span id="v_legLen"></span></label><input id="legLen" type="range" min="85" max="290" step="2" /></div>
+        <div class="field"><label>Arm Len <span id="v_armLen"></span></label><input id="armLen" type="range" min="90" max="235" step="2" /></div>
+        <div class="field"><label>Pacifier</label><select id="pacifier"></select></div>
       </div>
     </div>
 
@@ -320,25 +326,27 @@ const INK = "#231c20";
 const EYE_DARK = "#231c20";
 const HEAD_R = 98;
 const ENUMS = {
+  age: ["Adult", "Kid", "Baby"],
   headShape: ["Round", "Oval", "Square", "Pear"],
-  hair: ["Quiff", "Bob", "Curls", "Ponytail", "Spiky", "Buzz", "Bald"],
+  hair: ["Quiff", "Bob", "Curls", "Ponytail", "Spiky", "Buzz", "Bald", "Pigtails", "BabyCurl"],
   eyewear: ["None", "RoundGlasses", "SquareGlasses", "Shades"],
   facialHair: ["None", "Moustache", "Stubble", "Beard"],
-  upper: ["Jacket", "Hoodie", "Tee", "Polo", "Coat", "Cardigan", "Striped"],
+  upper: ["Jacket", "Hoodie", "Tee", "Polo", "Coat", "Cardigan", "Striped", "Overalls", "Onesie"],
   shoulder: ["Rounded", "Square", "Sloped", "Padded"],
   sleeve: ["Long", "Rolled", "Short", "Sleeveless"],
   handStyle: ["Cartoon4", "Cartoon5", "Mitten", "InkBall"],
   defaultHandL: ["Relaxed", "Open", "Point", "Fist", "Grip", "Peace", "ThumbsUp", "Wave"],
   defaultHandR: ["Relaxed", "Open", "Point", "Fist", "Grip", "Peace", "ThumbsUp", "Wave"],
-  lower: ["Pants", "Shorts", "Cargo", "Joggers", "Skirt"],
-  shoes: ["Sneakers", "Boots", "Loafers", "Sandals", "Barefoot"],
+  lower: ["Pants", "Shorts", "Cargo", "Joggers", "Skirt", "Diaper"],
+  shoes: ["Sneakers", "Boots", "Loafers", "Sandals", "Barefoot", "Booties"],
+  pacifier: ["false", "true"],
   face: ["content", "grin", "happy", "smug", "shock", "nervous", "suspicious", "wink", "angry", "sad", "wince"],
   pose: ["custom", "relaxed", "hipsHands", "handOnHip", "armsUp", "wave", "point", "shrug", "slump", "think", "strut"]
 };
 
 const PRESETS = {
   max: {
-    name: "max_rig", scale: 1.0, torsoH: 186, shoulderW: 64, waistW: 58, hipW: 66, legLen: 250, armLen: 195,
+    name: "max_rig", age: "Adult", scale: 1.0, headScale: 1.0, eyeScale: 1.0, pacifier: "false", torsoH: 186, shoulderW: 64, waistW: 58, hipW: 66, legLen: 250, armLen: 195,
     headShape: "Round", skin: "#fcf1de", hair: "Quiff", hairCol: "#b4552a", hairDark: "#6e2f18", hairHi: "#d9783a",
     eyewear: "RoundGlasses", eyewearCol: "#202430", facialHair: "None",
     upper: "Jacket", shoulder: "Rounded", sleeve: "Long", topCol: "#127a7c", topShade: "#0a4d50", topAccent: "#f7efdd", trimCol: "#f08a3c",
@@ -385,7 +393,27 @@ const PRESETS = {
     handStyle: "Cartoon5", defaultHandL: "Open", defaultHandR: "Fist",
     lower: "Joggers", lowerCol: "#353c4a", lowerShade: "#222732", beltCol: "#4a3222",
     shoes: "Boots", shoeCol: "#d99b26", soleCol: "#2b2f38", sockCol: "#f5f0e6",
-    face: "grin", yaw: 0, tilt: 0, lean: 0, squat: 0, raiseL: 0.45, raiseR: 0.0
+    face: "grin", pose: "custom", yaw: 0, tilt: 0, lean: 0, squat: 0, raiseL: 0.45, raiseR: 0.0
+  },
+  kid: {
+    name: "kid_rig", age: "Kid", scale: 0.72, headScale: 1.15, eyeScale: 1.12, pacifier: "false", torsoH: 148, shoulderW: 54, waistW: 50, hipW: 58, legLen: 176, armLen: 148,
+    headShape: "Round", skin: "#fcf1de", hair: "Pigtails", hairCol: "#8a4224", hairDark: "#522412", hairHi: "#be643a",
+    eyewear: "None", eyewearCol: "#202430", facialHair: "None",
+    upper: "Overalls", shoulder: "Rounded", sleeve: "Short", topCol: "#3a60a8", topShade: "#264078", topAccent: "#f7efdd", trimCol: "#f06878",
+    handStyle: "Cartoon4", defaultHandL: "Wave", defaultHandR: "Peace",
+    lower: "Shorts", lowerCol: "#3a60a8", lowerShade: "#264078", beltCol: "#4a3222",
+    shoes: "Sneakers", shoeCol: "#e85048", soleCol: "#f4efe2", sockCol: "#f5f0e6",
+    face: "grin", pose: "custom", yaw: 0, tilt: -3, lean: 0, squat: 0, raiseL: 0.65, raiseR: 0.15
+  },
+  baby: {
+    name: "baby_rig", age: "Baby", scale: 0.50, headScale: 1.34, eyeScale: 1.24, pacifier: "true", torsoH: 112, shoulderW: 48, waistW: 54, hipW: 60, legLen: 104, armLen: 108,
+    headShape: "Round", skin: "#fcf1de", hair: "BabyCurl", hairCol: "#b87438", hairDark: "#78461c", hairHi: "#e09c5a",
+    eyewear: "None", eyewearCol: "#202430", facialHair: "None",
+    upper: "Onesie", shoulder: "Rounded", sleeve: "Short", topCol: "#9bd8f0", topShade: "#6fb2d0", topAccent: "#ffffff", trimCol: "#f4b45c",
+    handStyle: "Mitten", defaultHandL: "Open", defaultHandR: "Open",
+    lower: "Diaper", lowerCol: "#f7f5f0", lowerShade: "#dce2ea", beltCol: "#4a3222",
+    shoes: "Booties", shoeCol: "#f4a6b8", soleCol: "#ffffff", sockCol: "#ffffff",
+    face: "happy", pose: "custom", yaw: 0, tilt: 4, lean: 0, squat: 0, raiseL: 0.35, raiseR: 0.35
   }
 };
 
@@ -403,7 +431,7 @@ function populateControls() {
     sel.innerHTML = opts.map(o => `<option value="${o}">${o}</option>`).join("");
     sel.addEventListener("input", () => { state[id] = sel.value; updateCpp(); });
   }
-  const fields = ["name", "scale", "shoulderW", "waistW", "hipW", "torsoH", "legLen", "armLen",
+  const fields = ["name", "scale", "headScale", "eyeScale", "shoulderW", "waistW", "hipW", "torsoH", "legLen", "armLen",
     "skin", "hairCol", "hairDark", "hairHi", "yaw", "tilt", "lean", "squat",
     "topCol", "topShade", "topAccent", "trimCol", "raiseL", "raiseR",
     "lowerCol", "lowerShade", "beltCol", "shoeCol", "soleCol", "sockCol"];
@@ -433,7 +461,10 @@ function updateCpp() {
   const cpp = `studio::rig::RigSpec ${s.name.replace(/[^a-zA-Z0-9_]/g, "_") || "custom"}Spec() {
   studio::rig::RigSpec r;
   r.name = "${s.name}";
+  r.age = studio::rig::AgeGroup::${s.age || "Adult"};
   r.scale = ${s.scale};
+  r.headScale = ${s.headScale || 1.0}; r.eyeScale = ${s.eyeScale || 1.0};
+  r.pacifier = ${s.pacifier === "true" || s.pacifier === true ? "true" : "false"};
   r.torsoH = ${s.torsoH}; r.shoulderW = ${s.shoulderW}; r.waistW = ${s.waistW}; r.hipW = ${s.hipW};
   r.legLen = ${s.legLen}; r.armLen = ${s.armLen};
   r.headShape = studio::rig::HeadShape::${s.headShape};
@@ -705,10 +736,10 @@ function hipBob(phaseRad, walkPower, strut) {
 function poseTargets(name, s) {
   const sh = s.shoulderW, bh = s.torsoH;
   const p = { handL: { x: -sh - 16, y: bh - 12 }, handR: { x: sh + 16, y: bh - 12 }, poseL: s.defaultHandL, poseR: s.defaultHandR, lean: 0, tilt: 0, squat: 0 };
-  if (name === "hipsHands") { p.handL = { x: -s.waistW - 4, y: bh - 18 }; p.handR = { x: s.waistW + 4, y: bh - 18 }; p.poseL = p.poseR = "Fist"; }
-  else if (name === "handOnHip") { p.handR = { x: s.waistW + 4, y: bh - 18 }; p.poseR = "Fist"; }
-  else if (name === "armsUp") { p.handL = { x: -sh - 48, y: -76 }; p.handR = { x: sh + 48, y: -76 }; p.poseL = p.poseR = "Open"; p.tilt = -3; }
-  else if (name === "wave") { p.handR = { x: sh + 50, y: -82 }; p.poseR = "Wave"; }
+  if (name === "hipsHands") { p.handL = { x: -s.hipW - 10, y: bh - 16 }; p.handR = { x: s.hipW + 10, y: bh - 16 }; p.poseL = p.poseR = "Fist"; }
+  else if (name === "handOnHip") { p.handR = { x: s.hipW + 10, y: bh - 16 }; p.poseR = "Fist"; }
+  else if (name === "armsUp") { const hs = s.headScale || 1; p.handL = { x: -sh - 96 * hs, y: -78 * hs }; p.handR = { x: sh + 96 * hs, y: -78 * hs }; p.poseL = p.poseR = "Open"; p.tilt = -3; }
+  else if (name === "wave") { const hs = s.headScale || 1; p.handR = { x: sh + 104 * hs, y: -44 * hs }; p.poseR = "Wave"; }
   else if (name === "point") { p.handR = { x: sh + 68, y: 12 }; p.poseR = "Point"; p.lean = 2; }
   else if (name === "shrug") { p.handL = { x: -sh - 34, y: 26 }; p.handR = { x: sh + 34, y: 26 }; p.poseL = p.poseR = "Open"; p.tilt = -2; }
   else if (name === "slump") { p.handL = { x: -20, y: bh + 12 }; p.handR = { x: 20, y: bh + 12 }; p.lean = 6; p.tilt = 8; p.squat = 0.08; }
@@ -722,6 +753,14 @@ function drawShoe(ank, facingSign, s, tiltRad = 0) {
   if (s.shoes === "Sneakers" || s.shoes === "Loafers") {
     roundRectPath(-10, -16, 20, 16, 4); ctx.fillStyle = INK; ctx.fill();
     roundRectPath(-7, -13, 14, 12, 3); ctx.fillStyle = s.sockCol; ctx.fill();
+  }
+  if (s.shoes === "Booties") {
+    for (let pass = 0; pass < 2; pass++) {
+      const p = pass === 0 ? 3.5 : 0;
+      roundRectPath(-14 - p, -8 - p, 44 + p * 2, 24 + p * 2, 12 + p); ctx.fillStyle = pass === 0 ? INK : s.shoeCol; ctx.fill();
+    }
+    roundRectPath(-12, -13, 24, 9, 4); ctx.fillStyle = s.soleCol; ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 2.4; ctx.stroke();
+    ctx.restore(); return;
   }
   if (s.shoes === "Barefoot") {
     for (let pass = 0; pass < 2; pass++) {
@@ -813,7 +852,7 @@ function drawScene(ts) {
   const ankleY = -22;
   const hipY = ankleY - s.legLen * (1 - 0.18 * activeSquat) + bodyBobY;
   const neckY = hipY - s.torsoH + breath - pop * 16 + headCounterY;
-  const headC = { x: Math.sin(rad(activeLean)) * 16, y: neckY - HEAD_R * 0.94 };
+  const headC = { x: Math.sin(rad(activeLean)) * 16, y: neckY - HEAD_R * 0.94 * (s.headScale || 1) };
 
   // Continuous 2-pass legs with heel-strike & toe-pitch
   const hipOffX = s.hipW * 0.42;
@@ -834,8 +873,9 @@ function drawScene(ts) {
   const drawLeg = (hip, ank, sign, walkSw, air, shoeTilt, shoeFace) => {
     const legEnd = { x: ank.x, y: ank.y - 10 };
     const pts = sampleLegCurve(hip, legEnd, sign, activeSquat, walkPower, 1, air, strut, 12);
-    if (s.lower === "Shorts" || s.lower === "Skirt") {
-      drawCurvedStrip(pts, 10.5, 8.5, s.skin, "rgba(170,150,145,0.22)", 6.8, false);
+    if (s.lower === "Shorts" || s.lower === "Skirt" || s.lower === "Diaper") {
+      const legW = s.age === "Baby" ? 13.5 : 10.5;
+      drawCurvedStrip(pts, legW, legW - 2.2, s.skin, "rgba(170,150,145,0.22)", 6.8, false);
       if (s.lower === "Shorts") drawCurvedStrip(pts.slice(0, 6), 21, 18.5, s.lowerCol, s.lowerShade, 7.6, false);
     } else {
       const wT = s.lower === "Cargo" ? 22 : s.lower === "Joggers" ? 19.5 : 17.5;
@@ -859,6 +899,15 @@ function drawScene(ts) {
   } else {
     drawLeg(hipL, ankL, -1, swL, airL, shoeTiltL, faceL);
     drawLeg(hipR, ankR, 1, swR, airR, shoeTiltR, faceR);
+  }
+
+  if (s.lower === "Diaper") {
+    ctx.beginPath(); ctx.moveTo(-s.hipW - 4, hipY - 2); ctx.lineTo(s.hipW + 4, hipY - 2);
+    ctx.quadraticCurveTo(s.hipW + 10, hipY + 38, 12, hipY + 42); ctx.lineTo(0, hipY + 34); ctx.lineTo(-12, hipY + 42);
+    ctx.quadraticCurveTo(-s.hipW - 10, hipY + 38, -s.hipW - 4, hipY - 2);
+    ctx.closePath(); ctx.strokeStyle = INK; ctx.lineWidth = 7.5; ctx.lineJoin = "round"; ctx.stroke();
+    ctx.fillStyle = s.lowerCol; ctx.fill();
+    for (const sg of [-1, 1]) inkLine(sg * (s.hipW - 12), hipY + 10, sg * s.hipW, hipY + 10, s.lowerShade, 5);
   }
 
   if (s.lower === "Skirt") {
@@ -977,6 +1026,20 @@ function drawScene(ts) {
     ctx.beginPath(); ctx.moveTo(shift - 22, neckY - 10); ctx.lineTo(shift + 22, neckY - 10); ctx.lineTo(shift, neckY + 78); ctx.closePath();
     ctx.fillStyle = s.topAccent; ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 2.2; ctx.stroke();
     for (let i = 0; i < 3; i++) filledCircle(shift, neckY + 94 + i * 22, 4, s.trimCol, INK, 1.8);
+  } else if (s.upper === "Overalls") {
+    ctx.fillStyle = s.topAccent; ctx.fillRect(-hW - 10, neckY - 12, (hW + 10) * 2, H * 0.44);
+    ctx.fillStyle = s.topCol; ctx.fillRect(-wW * 0.72, neckY + H * 0.28, wW * 1.44, H * 0.78);
+    ctx.strokeStyle = INK; ctx.lineWidth = 2.6; ctx.strokeRect(-wW * 0.72, neckY + H * 0.28, wW * 1.44, H * 0.78);
+    for (const sx of [-1, 1]) {
+      inkLine(sx * shW * 0.48, neckY - 6, sx * wW * 0.52, neckY + H * 0.30, s.topCol, 13);
+      inkLine(sx * shW * 0.48, neckY - 6, sx * wW * 0.52, neckY + H * 0.30, INK, 2.2);
+      filledCircle(sx * wW * 0.52, neckY + H * 0.32, 4.4, "#f2c144", INK, 1.8);
+    }
+    roundRectPath(shift - 18, neckY + H * 0.44, 36, 26, 4); ctx.fillStyle = s.topShade; ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 2; ctx.stroke();
+  } else if (s.upper === "Onesie") {
+    for (const sx of [-1, 1]) filledEllipse(shift + sx * 16, neckY + 8, 16, 10, sx * 0.25, s.topAccent, INK, 2.2);
+    roundRectPath(shift - 22, neckY + 34, 44, 28, 8); ctx.fillStyle = s.topAccent; ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 2; ctx.stroke();
+    for (let i = -1; i <= 1; i++) filledCircle(shift + i * 16, hipY + 8, 3, s.trimCol, INK, 1.4);
   } else {
     ctx.beginPath(); ctx.arc(shift, neckY + 2, 24, 0.15, Math.PI - 0.15);
     ctx.strokeStyle = s.topAccent; ctx.lineWidth = 5.5; ctx.stroke();
@@ -988,10 +1051,11 @@ function drawScene(ts) {
   }
 
   // Head, temple-wrapped hair & Ball eyes
-  ctx.save(); ctx.translate(headC.x, headC.y); ctx.rotate(rad(activeTilt));
+  ctx.save(); ctx.translate(headC.x, headC.y); ctx.rotate(rad(activeTilt)); ctx.scale(s.headScale || 1, s.headScale || 1);
   let rx = HEAD_R, ry = HEAD_R * 0.97;
   if (s.headShape === "Oval") { rx *= 0.92; ry *= 1.07; }
   if (s.headShape === "Pear") { rx *= 1.02; }
+  if (s.age === "Baby") { rx *= 1.04; ry *= 0.96; }
   const headPath = () => {
     if (s.headShape === "Square") roundRectPath(-rx, -ry, rx * 2, ry * 2, 36);
     else if (s.headShape === "Pear") {
@@ -1013,6 +1077,14 @@ function drawScene(ts) {
     const px = -s.yaw * 20 + (s.yaw >= 0 ? -rx - 16 : rx + 16);
     filledEllipse(px, -8, 28, 44, s.yaw >= 0 ? -0.35 : 0.35, INK);
     filledEllipse(px, -8, 22, 37, s.yaw >= 0 ? -0.35 : 0.35, s.hairCol);
+  } else if (s.hair === "Pigtails") {
+    for (const sg of [-1, 1]) {
+      const px = sg * (rx + 18) - s.yaw * 14;
+      filledEllipse(px, 2, 26, 40, sg * -0.35, INK);
+      filledEllipse(px, 2, 20, 34, sg * -0.35, s.hairCol);
+      drawTaperedWave({ x: px, y: -16 }, { x: px + sg * 8, y: 2 }, { x: px - sg * 4, y: 18 }, { x: px + sg * 4, y: 30 }, 3.6, 2.4, 0.4, INK, 10);
+      filledCircle(sg * (rx + 2) - s.yaw * 10, -24, 9.5, s.trimCol, INK, 2.4);
+    }
   } else if (["Quiff", "Curls", "Spiky"].includes(s.hair)) {
     filledEllipse(s.yaw * 6, -14, rx + 8, ry * 0.86, 0, INK);
     filledEllipse(s.yaw * 6, -14, rx + 2, ry * 0.80, 0, s.hairCol);
@@ -1082,7 +1154,11 @@ function drawScene(ts) {
         drawTaperedWave({ x: cx - 9, y: cy + 4 }, { x: cx - 10, y: cy - 10 }, { x: cx + 10, y: cy - 10 }, { x: cx + 6, y: cy + 5 }, 3.2, 2.4, 0.5, INK, 10);
         drawTaperedWave({ x: cx - 6, y: cy - 8 }, { x: cx, y: cy - 12 }, { x: cx + 8, y: cy - 8 }, { x: cx + 10, y: cy }, 2.2, 1.6, 0.3, s.hairHi, 8);
       }
-    } else if (s.hair === "Bob" || s.hair === "Ponytail") {
+    } else if (s.hair === "BabyCurl") {
+      drawTaperedWave({ x: fx - 10, y: -ry + 6 }, { x: fx - 16, y: -ry - 32 }, { x: fx + 26, y: -ry - 34 }, { x: fx + 14, y: -ry - 6 }, 10, 12.5, 4, INK, 14);
+      drawTaperedWave({ x: fx - 10, y: -ry + 6 }, { x: fx - 16, y: -ry - 32 }, { x: fx + 26, y: -ry - 34 }, { x: fx + 14, y: -ry - 6 }, 6, 8, 1.5, s.hairCol, 14);
+      drawTaperedWave({ x: fx - 4, y: -ry - 8 }, { x: fx - 2, y: -ry - 24 }, { x: fx + 14, y: -ry - 24 }, { x: fx + 12, y: -ry - 14 }, 2, 3, 0.5, s.hairHi, 10);
+    } else if (s.hair === "Bob" || s.hair === "Ponytail" || s.hair === "Pigtails") {
       roundRectPath(-rx - 1, -ry - 6, rx * 2 + 2, 58, 26); ctx.fillStyle = INK; ctx.fill();
       roundRectPath(-rx + 5, -ry, rx * 2 - 10, 48, 22);
       fillHairShaded(-rx, -ry, rx, -20, s.hairCol, s.hairHi, s.hairDark);
@@ -1092,29 +1168,33 @@ function drawScene(ts) {
   }
 
   const sx = s.yaw * 34, ex = 32, ey = 6;
-  filledEllipse(sx - 46, ey + 24, 13, 7, 0, "rgba(242,148,136,0.34)");
-  filledEllipse(sx + 46, ey + 24, 13, 7, 0, "rgba(242,148,136,0.34)");
+  const cheekR = s.age === "Baby" ? 19 : s.age === "Kid" ? 15.5 : 13;
+  const cheekCol = s.age === "Baby" ? "rgba(244,132,126,0.56)" : "rgba(242,148,136,0.34)";
+  filledEllipse(sx - 46, ey + 24, cheekR, cheekR * 0.56, 0, cheekCol);
+  filledEllipse(sx + 46, ey + 24, cheekR, cheekR * 0.56, 0, cheekCol);
 
   const isBlink = t < blinkUntil;
   const shock = s.face === "shock", happyArc = s.face === "happy";
+  const es = s.eyeScale || 1;
   for (let i = 0; i < 2; i++) {
     const sg = i === 0 ? -1 : 1, cxE = sx + sg * ex + s.yaw * 4;
     if (isBlink || (s.face === "wink" && i === 1)) {
-      inkLine(cxE - 12, ey + 2, cxE + 12, ey + 3, INK, 4.6);
+      inkLine(cxE - 12 * es, ey + 2, cxE + 12 * es, ey + 3, INK, 4.6);
     } else if (happyArc) {
-      ctx.beginPath(); ctx.arc(cxE, ey + 6, 12, Math.PI + 0.25, Math.PI * 2 - 0.25);
+      ctx.beginPath(); ctx.arc(cxE, ey + 6, 12 * es, Math.PI + 0.25, Math.PI * 2 - 0.25);
       ctx.strokeStyle = INK; ctx.lineWidth = 4.8; ctx.lineCap = "round"; ctx.stroke();
     } else if (s.face === "wince") {
-      inkLine(cxE - 10, ey - 4, cxE + 7, ey + 1, INK, 4.4);
-      inkLine(cxE + 7, ey + 1, cxE - 10, ey + 6, INK, 4.4);
+      inkLine(cxE - 10 * es, ey - 4, cxE + 7 * es, ey + 1, INK, 4.4);
+      inkLine(cxE + 7 * es, ey + 1, cxE - 10 * es, ey + 6, INK, 4.4);
     } else if (shock) {
-      filledEllipse(cxE, ey, 12, 15.5, 0, "#ffffff", INK, 3.4);
-      filledCircle(cxE, ey, 4.2, EYE_DARK); filledCircle(cxE - 1.5, ey - 1.5, 1.8, "#ffffff");
+      filledEllipse(cxE, ey, 12 * es, 15.5 * es, 0, "#ffffff", INK, 3.4);
+      filledCircle(cxE, ey, 4.2 * es, EYE_DARK); filledCircle(cxE - 1.5, ey - 1.5, 1.8 * es, "#ffffff");
     } else {
-      const ryBall = ["smug", "suspicious"].includes(s.face) ? 8.5 : 11.5;
-      filledEllipse(cxE, ey + 2, 8.2, ryBall, 0, EYE_DARK);
-      filledCircle(cxE - 2.6, ey - 2.2, 2.8, "#ffffff");
-      ctx.beginPath(); ctx.arc(cxE, ey + 1, 12.5, Math.PI + 0.35, Math.PI * 2 - 0.35);
+      const ryBall = (["smug", "suspicious"].includes(s.face) ? 8.5 : 11.5) * es;
+      filledEllipse(cxE, ey + 2, 8.2 * es, ryBall, 0, EYE_DARK);
+      filledCircle(cxE - 2.6 * es, ey - 2.2 * es, 2.8 * es, "#ffffff");
+      if (s.age === "Baby") filledCircle(cxE + 2.2 * es, ey + 3.2 * es, 1.5 * es, "#ffffff");
+      ctx.beginPath(); ctx.arc(cxE, ey + 1, 12.5 * es, Math.PI + 0.35, Math.PI * 2 - 0.35);
       ctx.strokeStyle = INK; ctx.lineWidth = 4.2; ctx.lineCap = "round"; ctx.stroke();
     }
   }
@@ -1152,19 +1232,27 @@ function drawScene(ts) {
   }
 
   const my = ey + 42;
-  const talkOpen = talkOn ? (0.4 + 0.6 * Math.abs(Math.sin(t * 15))) : 0;
-  if (talkOpen > 0.45 || shock) {
-    filledEllipse(sx, my, shock ? 16 : 19, shock ? 18 : 10 + talkOpen * 9, 0, "#5e1e26", INK, 3.8);
-  } else if (s.face === "grin" || s.face === "happy") {
-    ctx.beginPath(); ctx.arc(sx, my - 7, 20, 0.2, Math.PI - 0.2); ctx.fillStyle = "#fff"; ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 4; ctx.stroke();
-  } else if (["smug", "wink", "content"].includes(s.face)) {
-    ctx.beginPath(); ctx.moveTo(sx - 16, my - 2); ctx.quadraticCurveTo(sx + 1, my + 11, sx + 19, my - 7);
-    ctx.strokeStyle = INK; ctx.lineWidth = 4.4; ctx.lineCap = "round"; ctx.stroke();
-  } else if (["nervous", "sad", "wince"].includes(s.face)) {
-    ctx.beginPath(); ctx.moveTo(sx - 16, my + 5); ctx.quadraticCurveTo(sx, my - 8, sx + 16, my + 5);
-    ctx.strokeStyle = INK; ctx.lineWidth = 4.2; ctx.lineCap = "round"; ctx.stroke();
+  if (s.pacifier === "true" || s.pacifier === true) {
+    filledEllipse(sx, my, 19, 14, 0, "#8fd6ff", INK, 3.4);
+    filledCircle(sx, my + 2, 7.5, "#f5d76e", INK, 2.4);
+    ctx.beginPath(); ctx.arc(sx, my + 12, 11, 0, Math.PI * 2);
+    ctx.strokeStyle = "#f5f0e6"; ctx.lineWidth = 4.5; ctx.stroke();
+    ctx.strokeStyle = INK; ctx.lineWidth = 1.8; ctx.stroke();
   } else {
-    inkLine(sx - 14, my, sx + 14, my, INK, 4.2);
+    const talkOpen = talkOn ? (0.4 + 0.6 * Math.abs(Math.sin(t * 15))) : 0;
+    if (talkOpen > 0.45 || shock) {
+      filledEllipse(sx, my, shock ? 16 : 19, shock ? 18 : 10 + talkOpen * 9, 0, "#5e1e26", INK, 3.8);
+    } else if (s.face === "grin" || s.face === "happy") {
+      ctx.beginPath(); ctx.arc(sx, my - 7, 20, 0.2, Math.PI - 0.2); ctx.fillStyle = "#fff"; ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 4; ctx.stroke();
+    } else if (["smug", "wink", "content"].includes(s.face)) {
+      ctx.beginPath(); ctx.moveTo(sx - 16, my - 2); ctx.quadraticCurveTo(sx + 1, my + 11, sx + 19, my - 7);
+      ctx.strokeStyle = INK; ctx.lineWidth = 4.4; ctx.lineCap = "round"; ctx.stroke();
+    } else if (["nervous", "sad", "wince"].includes(s.face)) {
+      ctx.beginPath(); ctx.moveTo(sx - 16, my + 5); ctx.quadraticCurveTo(sx, my - 8, sx + 16, my + 5);
+      ctx.strokeStyle = INK; ctx.lineWidth = 4.2; ctx.lineCap = "round"; ctx.stroke();
+    } else {
+      inkLine(sx - 14, my, sx + 14, my, INK, 4.2);
+    }
   }
   if (sweatOn) filledEllipse(rx - 18, -24 + (t * 28) % 26, 7.5, 12, 0.18, "#8fd6ff", INK, 2.5);
 

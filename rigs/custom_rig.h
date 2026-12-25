@@ -14,33 +14,38 @@
 namespace studio::rig {
 using namespace rk;
 
+enum class AgeGroup { Adult, Kid, Baby };
 enum class HeadShape { Round, Oval, Square, Pear };
-enum class HairStyle { Quiff, Bob, Curls, Ponytail, Spiky, Buzz, Bald };
+enum class HairStyle { Quiff, Bob, Curls, Ponytail, Spiky, Buzz, Bald, Pigtails, BabyCurl };
 enum class Eyewear { None, RoundGlasses, SquareGlasses, Shades };
 enum class FacialHair { None, Moustache, Stubble, Beard };
 
-enum class UpperStyle { Jacket, Hoodie, Tee, Polo, Coat, Cardigan, Striped };
+enum class UpperStyle { Jacket, Hoodie, Tee, Polo, Coat, Cardigan, Striped, Overalls, Onesie };
 enum class ShoulderStyle { Rounded, Square, Sloped, Padded };
 enum class SleeveStyle { Long, Rolled, Short, Sleeveless };
 
 enum class HandStyle { Cartoon4, Cartoon5, Mitten, InkBall };
 enum class HandPose { Relaxed, Open, Point, Fist, Grip, Peace, ThumbsUp, Wave };
 
-enum class LowerStyle { Pants, Shorts, Cargo, Joggers, Skirt };
-enum class ShoeStyle { Sneakers, Boots, Loafers, Sandals, Barefoot };
+enum class LowerStyle { Pants, Shorts, Cargo, Joggers, Skirt, Diaper };
+enum class ShoeStyle { Sneakers, Boots, Loafers, Sandals, Barefoot, Booties };
 
 /** Complete character reference sheet — pure data, easy to clone & mix-and-match. */
 struct RigSpec {
   std::string name = "custom";
+  AgeGroup age = AgeGroup::Adult;
 
   // Proportions (figure units, 1 unit = 0.0028 m)
   double scale = 1.0;
+  double headScale = 1.0;    // >1 for kids (1.14) and babies (1.32)
+  double eyeScale = 1.0;     // >1 for larger kid/baby eyes
   double torsoH = 186.0;
   double shoulderW = 64.0;   // half-width at shoulders
   double waistW = 58.0;      // half-width at waist
   double hipW = 66.0;        // half-width at hips
   double legLen = 250.0;     // hip to ankle
   double armLen = 195.0;     // shoulder to wrist
+  bool pacifier = false;     // optional baby pacifier
 
   // Head & face
   HeadShape headShape = HeadShape::Round;
@@ -87,6 +92,8 @@ RigSpec presetIvyRig();
 RigSpec presetGusRig();
 RigSpec presetLeoRig();
 RigSpec presetBuilderRig();
+RigSpec presetKidRig();
+RigSpec presetBabyRig();
 
 /** One animation key on a modular rig. Fields left empty carry on. */
 struct RigKey {
